@@ -69,7 +69,51 @@ export interface EditorState {
   activeGroupId: string
 }
 
-export const MIN_PANE_FRACTION = 0.08
+export const MIN_GROUP_WIDTH = 300
+export const MIN_GROUP_HEIGHT = 220
+export const SPLIT_HANDLE_SIZE = 1
+
+const groupMinFor = (axis: Orientation) =>
+  axis === 'row' ? MIN_GROUP_WIDTH : MIN_GROUP_HEIGHT
+
+/**
+ * smallest pixel size of a node along an axis; children stacked along it
+ * add up, children side by side take the largest
+ */
+export const minNodeSize = (
+  node: LayoutNode,
+  axis: Orientation,
+  groupMin: number = groupMinFor(axis),
+): number => {
+  if (node.type === 'group') return groupMin
+  const childMins = node.children.map((child) =>
+    minNodeSize(child, axis, groupMin),
+  )
+  if (node.orientation === axis) {
+    const handles = (node.children.length - 1) * SPLIT_HANDLE_SIZE
+    return childMins.reduce((sum, value) => sum + value, 0) + handles
+  }
+  return Math.max(...childMins)
+}
+
+/**
+ * group minimum applied on screen; when the window is smaller than the
+ * layout needs, every pane shrinks evenly so all of them stay visible
+ */
+export const effectiveGroupMin = (
+  root: LayoutNode,
+  axis: Orientation,
+  available: number,
+): number => {
+  const full = groupMinFor(axis)
+  if (available <= 0) return full
+  // minNodeSize is linear in the group minimum
+  const handles = minNodeSize(root, axis, 0)
+  const stacked = minNodeSize(root, axis, 1) - handles
+  if (stacked <= 0) return full
+  const fitting = Math.floor((available - handles) / stacked)
+  return Math.max(0, Math.min(full, fitting))
+}
 
 let seq = 0
 const nextId = (prefix: string): string => {
@@ -130,6 +174,8 @@ class EditorStore {
   layout = $state.raw<EditorState>(initialState())
   draggingTab = $state<DraggedTab | null>(null)
   draggingConnection = $state<DraggedConnection | null>(null)
+  /** pixel size of the editor area, kept current by EditorArea */
+  viewport = $state({ width: 0, height: 0 })
 }
 
 export const editor = new EditorStore()
@@ -312,8 +358,48 @@ export const moveTab = (
     }
   })
 
+const PROBE_GROUP: GroupNode = {
+  type: 'group',
+  id: '__probe__',
+  tabs: [],
+  activeTabId: null,
+}
+
+/** whether the split leaves every pane at least its minimum size */
+export const canSplit = (
+  groupId: string,
+  direction: SplitDirection,
+  root: LayoutNode = editor.layout.root,
+): boolean => {
+  if (!findGroup(root, groupId)) return false
+  const axis = orientationFor(direction)
+  const { width, height } = editor.viewport
+  const available = axis === 'row' ? width : height
+  if (available <= 0) return true
+  const next = splitInTree(root, groupId, direction, PROBE_GROUP)
+  return minNodeSize(next, axis) <= available
+}
+
+/**
+ * canSplit for a dragged tab; moving the last tab out of a pane closes it
+ * and frees its space
+ */
+export const canSplitWithTab = (
+  fromGroupId: string,
+  targetGroupId: string,
+  direction: SplitDirection,
+  root: LayoutNode = editor.layout.root,
+): boolean => {
+  const source = findGroup(root, fromGroupId)
+  const sourceCloses =
+    fromGroupId !== targetGroupId && source?.tabs.length === 1
+  const after = sourceCloses ? (removeGroup(root, fromGroupId) ?? root) : root
+  return canSplit(targetGroupId, direction, after)
+}
+
 export const splitGroup = (groupId: string, direction: SplitDirection) =>
   update((draft) => {
+    if (!canSplit(groupId, direction, draft.root)) return
     const newGroup = createGroup()
     draft.root = splitInTree(draft.root, groupId, direction, newGroup)
     draft.activeGroupId = newGroup.id
@@ -326,6 +412,17 @@ export const splitGroupWithTab = (
 ): string => {
   let newGroupId = ''
   update((draft) => {
+    const target = findGroup(draft.root, targetGroupId)
+    if (!target) return
+    if (!canSplit(targetGroupId, direction, draft.root)) {
+      // no room for another pane, so open it as a tab in the target
+      const tab = createTab(content)
+      target.tabs.push(tab)
+      target.activeTabId = tab.id
+      draft.activeGroupId = target.id
+      newGroupId = target.id
+      return
+    }
     const newGroup = createGroup([createTab(content)])
     draft.root = splitInTree(draft.root, targetGroupId, direction, newGroup)
     draft.activeGroupId = newGroup.id
@@ -348,6 +445,10 @@ export const splitGroupMoveTab = (
     if (from < 0) return
 
     if (fromGroupId === targetGroupId && source.tabs.length === 1) return
+
+    if (!canSplitWithTab(fromGroupId, targetGroupId, direction, draft.root)) {
+      return
+    }
 
     const [tab] = source.tabs.splice(from, 1)
     if (source.activeTabId === tabId) {

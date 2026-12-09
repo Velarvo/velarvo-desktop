@@ -25,6 +25,8 @@
     openContentTab,
     openSession,
     setActiveGroup,
+    canSplit,
+    canSplitWithTab,
     splitGroup,
     splitGroupMoveTab,
     splitGroupWithTab,
@@ -35,6 +37,7 @@
   import { terminals } from '@/lib/sshTerminalSessions.svelte'
   import { TAB_KIND_ICON, TAB_KIND_LABEL } from '@/lib/editorTabPresentation'
   import { TERMINAL_STATUS_TONE } from '@/types/ssh'
+  import { revealInScroller } from '@/lib/scroll'
 
   interface Props {
     group: GroupNode
@@ -70,8 +73,25 @@
       }
     }
 
-    return min < EDGE_FRACTION ? nearest : 'center'
+    if (min >= EDGE_FRACTION) return 'center'
+    return splitAllowedForDrag(nearest) ? nearest : 'center'
   }
+
+  // without room for a new pane, an edge drop lands here as a tab
+  const splitAllowedForDrag = (direction: SplitDirection) => {
+    const dragged = editor.draggingTab
+    if (!dragged) return canSplit(group.id, direction)
+    if (dragged.fromGroupId === group.id && group.tabs.length === 1) {
+      return false
+    }
+    return canSplitWithTab(dragged.fromGroupId, group.id, direction)
+  }
+
+  let canSplitRight = $derived(canSplit(group.id, 'right'))
+  let canSplitDown = $derived(canSplit(group.id, 'down'))
+  const noRoomLabel = $derived(
+    t('editor.noRoomToSplit', 'Not enough room to split'),
+  )
 
   let dropZoneClass = $derived(
     dropZone === 'left'
@@ -93,9 +113,11 @@
     const strip = tabStrip
     if (!activeId || !strip) return
     void tick().then(() => {
-      strip
-        .querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(activeId)}"]`)
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      revealInScroller(
+        strip.querySelector(`[data-tab-id="${CSS.escape(activeId)}"]`),
+        'x',
+        { container: strip },
+      )
     })
   })
 
@@ -210,12 +232,29 @@
     moveTab(dragged.fromGroupId, dragged.tabId, group.id, index)
   }
 
+  // svelte binds onwheel as passive, which ignores preventDefault
+  $effect(() => {
+    const strip = tabStrip
+    if (!strip) return
+    strip.addEventListener('wheel', onTabStripWheel, { passive: false })
+    return () => strip.removeEventListener('wheel', onTabStripWheel)
+  })
+
   const onTabStripWheel = (event: WheelEvent) => {
-    if (event.deltaY === 0) return
     const strip = event.currentTarget as HTMLElement
-    if (strip.scrollWidth <= strip.clientWidth) return
     event.preventDefault()
-    strip.scrollLeft += event.deltaY
+    if (strip.scrollWidth <= strip.clientWidth) return
+    // mouse wheels scroll vertically, trackpads mostly horizontally
+    const delta =
+      Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.deltaY
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
+    const max = strip.scrollWidth - strip.clientWidth
+    strip.scrollLeft = Math.max(
+      0,
+      Math.min(strip.scrollLeft + delta * unit, max),
+    )
   }
 
   const onBodyDragOver = (event: DragEvent) => {
@@ -280,8 +319,7 @@
   >
     <div
       bind:this={tabStrip}
-      class="tab-strip-scroll flex min-w-0 flex-1 items-stretch overflow-x-auto overflow-y-hidden"
-      onwheel={onTabStripWheel}
+      class="tab-strip-scroll flex min-w-0 flex-1 items-stretch overflow-x-auto overflow-y-hidden overscroll-contain"
     >
       {#snippet dropGhost()}
         <div
@@ -410,6 +448,8 @@
         icon={SplitSquareHorizontal}
         size="sm"
         label={t('editor.splitRight', 'Split right')}
+        tooltip={canSplitRight ? true : noRoomLabel}
+        inactive={!canSplitRight}
         onclick={() => splitGroup(group.id, 'right')}
       />
       <IconButton
@@ -417,6 +457,8 @@
         icon={SplitSquareVertical}
         size="sm"
         label={t('editor.splitDown', 'Split down')}
+        tooltip={canSplitDown ? true : noRoomLabel}
+        inactive={!canSplitDown}
         onclick={() => splitGroup(group.id, 'down')}
       />
       {#if canClose}
@@ -433,7 +475,7 @@
   </div>
 
   <div
-    class="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+    class="relative flex min-h-0 flex-1 flex-col overflow-clip"
     role="presentation"
     ondragover={onBodyDragOver}
     ondragleave={() => (dropZone = null)}

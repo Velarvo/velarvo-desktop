@@ -1,18 +1,12 @@
 <script lang="ts">
-  import { fade, scale } from 'svelte/transition'
-  import {
-    Circle,
-    CircleCheck,
-    CircleX,
-    Eye,
-    LoaderCircle,
-    RotateCw,
-    Server,
-  } from '@lucide/svelte'
+  import { untrack } from 'svelte'
+  import { fade, scale, slide } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { Eye, RotateCw, Server } from '@lucide/svelte'
   import Button from '@/components/ui/Button.svelte'
   import OsIcon from '@/components/ui/OsIcon.svelte'
   import { t } from '@/lib/i18n.svelte'
-  import { prefersReducedMotion } from 'svelte/motion'
   import {
     emptyConnectProgress,
     SSHConnectPhase,
@@ -42,30 +36,67 @@
     onReconnect,
   }: Props = $props()
 
-  let dismissed = $state(false)
+  // an instant failure would otherwise only flash the connecting state
+  const MIN_CONNECTING_MS = 650
 
-  let isConnecting = $derived(status === SSHTerminalStatus.Connecting)
-  let isError = $derived(status === SSHTerminalStatus.Error)
-  let visible = $derived(
-    status !== SSHTerminalStatus.Open && !(dismissible && dismissed),
-  )
+  interface Snapshot {
+    status: SSHTerminalStatus
+    progress: SSHConnectProgress
+    errorMessage: string
+  }
+
+  const snapshot = (): Snapshot => ({ status, progress, errorMessage })
+
+  let shown = $state<Snapshot>(untrack(snapshot))
+  let connectingSince = performance.now()
+
+  const isPending = (value: Snapshot): boolean =>
+    value.status === SSHTerminalStatus.Connecting &&
+    value.progress.failedAt === null
 
   $effect.pre(() => {
-    if (status) {
+    const next = snapshot()
+    const current = untrack(() => shown)
+
+    if (isPending(next)) {
+      if (!isPending(current)) {
+        connectingSince = performance.now()
+      }
+      shown = next
+      return
+    }
+
+    const wait = MIN_CONNECTING_MS - (performance.now() - connectingSince)
+    const holding =
+      isPending(current) &&
+      next.status !== SSHTerminalStatus.Open &&
+      wait > 0 &&
+      !prefersReducedMotion.current
+
+    if (!holding) {
+      shown = next
+      return
+    }
+
+    const timer = setTimeout(() => (shown = next), wait)
+    return () => clearTimeout(timer)
+  })
+
+  let dismissed = $state(false)
+
+  $effect.pre(() => {
+    if (shown.status) {
       dismissed = false
     }
   })
 
-  let elapsed = $state(0)
+  let isConnecting = $derived(shown.status === SSHTerminalStatus.Connecting)
+  let isError = $derived(shown.status === SSHTerminalStatus.Error)
+  let visible = $derived(
+    shown.status !== SSHTerminalStatus.Open && !(dismissible && dismissed),
+  )
 
-  $effect(() => {
-    if (!isConnecting) return
-    elapsed = 0
-    const timer = setInterval(() => {
-      elapsed += 100
-    }, 100)
-    return () => clearInterval(timer)
-  })
+  let motion = $derived(!prefersReducedMotion.current)
 
   const DEFAULT_PHASE_LABEL: Record<SSHConnectPhase, [string, string]> = {
     [SSHConnectPhase.Channel]: ['ssh.phaseChannel', 'Secure channel'],
@@ -81,10 +112,9 @@
   ): PhaseState => {
     if (value.failedAt === phase) return 'failed'
     if (value.timings[phase] !== undefined) return 'done'
+    if (!connecting) return 'pending'
     if (value.current === phase) return 'active'
-
-    const untouched = value.current === null && !value.timings[phase]
-    if (connecting && untouched && phase === SSH_CONNECT_PHASES[0]) {
+    if (value.current === null && phase === SSH_CONNECT_PHASES[0]) {
       return 'active'
     }
     return 'pending'
@@ -96,19 +126,11 @@
   let steps = $derived(
     SSH_CONNECT_PHASES.map((phase) => ({
       phase,
-      state: phaseState(phase, progress, isConnecting),
-      timing: progress.timings[phase],
+      state: phaseState(phase, shown.progress, isConnecting),
+      timing: shown.progress.timings[phase],
       label: phaseLabels[phase] ?? DEFAULT_PHASE_LABEL[phase],
     })),
   )
-
-  let doneCount = $derived(steps.filter((step) => step.state === 'done').length)
-  let reachedCount = $derived(doneCount + (progress.failedAt !== null ? 1 : 0))
-
-  let fillPercent = $derived(
-    Math.round((reachedCount / SSH_CONNECT_PHASES.length) * 100),
-  )
-  let hasActiveStep = $derived(steps.some((step) => step.state === 'active'))
 
   let tone = $derived(isError ? 'error' : isConnecting ? 'live' : 'idle')
 
@@ -142,161 +164,153 @@
 
 {#if visible}
   <div
-    class="absolute inset-0 z-10 grid place-items-center p-6 backdrop-blur-[3px]"
+    class="overlay absolute inset-0 z-10 flex overflow-hidden p-3 backdrop-blur-[3px] @sm:p-6"
     style="background: color-mix(in srgb, var(--color-surface-canvas) 82%, transparent)"
     role="status"
     aria-live="polite"
     aria-busy={isConnecting}
-    transition:fade={{ duration: prefersReducedMotion.current ? 0 : 140 }}
+    transition:fade={{ duration: motion ? 180 : 0 }}
   >
     <div
-      class="card card-{tone} w-full max-w-[27rem] overflow-hidden rounded-lg border border-border bg-surface-raised shadow-xl shadow-black/50"
+      class="card tone-{tone} relative m-auto flex max-h-full w-full max-w-[22rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-2xl shadow-black/50"
       transition:scale={{
-        duration: prefersReducedMotion.current ? 0 : 160,
-        start: 0.97,
+        duration: motion ? 220 : 0,
+        start: 0.96,
         opacity: 0,
+        easing: cubicOut,
       }}
     >
-      <div class="relative h-1 w-full bg-white/8">
-        <div
-          class="h-full rounded-r-full transition-[width] duration-500 ease-out {isError
-            ? 'bg-red-400'
-            : 'bg-primary'}"
-          style="width: {fillPercent}%"
-        ></div>
-        {#if hasActiveStep && !prefersReducedMotion.current}
-          <span class="shimmer" aria-hidden="true"></span>
-        {/if}
-      </div>
+      <span class="glow glow-live" aria-hidden="true"></span>
+      <span class="glow glow-error" aria-hidden="true"></span>
 
-      <div class="p-6">
-        <div class="flex items-center gap-3.5">
-          <span class="tile tile-{tone}" aria-hidden="true">
-            {#if connection?.os}
-              <OsIcon os={connection.os} size={24} />
-            {:else}
-              <Server size={23} strokeWidth={1.8} />
-            {/if}
-          </span>
-
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-base font-semibold text-white">
-              {title}
+      <div
+        class="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-6 pb-5 @sm:px-6 @sm:pt-7"
+      >
+        <div class="flex flex-col items-center text-center">
+          <span class="tile" aria-hidden="true">
+            <span class="tile-ring" class:spinning={isConnecting && motion}
+            ></span>
+            <span class="tile-face">
+              {#if connection?.os}
+                <OsIcon os={connection.os} size={20} />
+              {:else}
+                <Server size={19} strokeWidth={1.8} />
+              {/if}
             </span>
-            {#if target}
-              <span
-                class="mt-1 block truncate font-mono text-xs text-muted-foreground"
-              >
-                {target}
-              </span>
-            {/if}
           </span>
-        </div>
 
-        <div class="mt-6 flex items-baseline justify-between gap-3">
           <span
-            class="flex items-center gap-2.5 text-[13px] font-semibold {isError
-              ? 'text-red-400'
-              : isConnecting
-                ? 'text-primary'
-                : 'text-muted-foreground'}"
+            class="mt-4 block max-w-full truncate text-[15px] font-semibold text-white"
           >
-            {#if isConnecting}
-              <span class="pip" aria-hidden="true"></span>
-            {/if}
-            {headline}
+            {title}
           </span>
-          {#if isConnecting}
-            <span class="font-mono text-xs tabular-nums text-muted-foreground">
-              {formatMs(elapsed)}
+          {#if target}
+            <span
+              class="mt-1 block max-w-full truncate font-mono text-[11.5px] text-fg-subtle"
+            >
+              {target}
             </span>
           {/if}
+
+          <span class="headline mt-5 grid text-[13px] font-medium">
+            {#key headline}
+              <span
+                class="col-start-1 row-start-1 {isError
+                  ? 'text-red-300'
+                  : isConnecting
+                    ? 'text-fg-muted'
+                    : 'text-fg-subtle'}"
+                in:fade={{ duration: motion ? 220 : 0, delay: motion ? 60 : 0 }}
+                out:fade={{ duration: motion ? 120 : 0 }}
+              >
+                {headline}
+              </span>
+            {/key}
+          </span>
         </div>
 
-        <ul class="mt-4 space-y-0.5">
+        <ol
+          class="steps mt-4 grid gap-2"
+          style="grid-template-columns: repeat({steps.length}, minmax(0, 1fr))"
+        >
           {#each steps as step (step.phase)}
-            <li
-              class="flex items-center gap-3 rounded-lg px-2.5 py-2 {step.state ===
-              'active'
-                ? 'bg-white/[0.04]'
-                : ''}"
-            >
-              <span class="marker" aria-hidden="true">
-                {#if step.state === 'done'}
-                  <CircleCheck size={17} strokeWidth={2} class="text-primary" />
-                {:else if step.state === 'failed'}
-                  <CircleX size={17} strokeWidth={2} class="text-red-400" />
-                {:else if step.state === 'active' && !prefersReducedMotion.current}
-                  <LoaderCircle
-                    size={17}
-                    strokeWidth={2.2}
-                    class="animate-spin text-primary"
-                  />
-                {:else if step.state === 'active'}
-                  <Circle size={17} strokeWidth={2.4} class="text-primary" />
-                {:else}
-                  <Circle size={17} strokeWidth={1.75} class="text-white/15" />
-                {/if}
+            <li class="step step-{step.state} min-w-0">
+              <span class="bar" aria-hidden="true">
+                <span class="fill"></span>
+                <span class="sweep" class:running={motion}></span>
               </span>
               <span
-                class="min-w-0 flex-1 truncate text-[13px] {step.state ===
-                'pending'
-                  ? 'text-muted-foreground/60'
-                  : step.state === 'failed'
-                    ? 'text-red-300'
-                    : 'text-white/85'}"
+                class="mt-2 flex items-baseline justify-center gap-1.5 text-[11.5px]"
               >
-                {t(...step.label)}
+                <span class="label truncate">{t(...step.label)}</span>
+                {#if step.timing !== undefined}
+                  <span
+                    class="shrink-0 font-mono text-[10.5px] tabular-nums text-fg-subtle"
+                    in:fade={{ duration: motion ? 200 : 0 }}
+                  >
+                    {formatMs(step.timing)}
+                  </span>
+                {/if}
               </span>
-              {#if step.timing !== undefined}
-                <span
-                  class="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
-                >
-                  {formatMs(step.timing)}
-                </span>
-              {/if}
             </li>
           {/each}
-        </ul>
-
-        {#if isError && errorMessage}
-          <p
-            class="mt-4 max-h-28 overflow-y-auto rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-2.5 font-mono text-[11px] leading-relaxed break-words select-text text-red-200"
-          >
-            {errorMessage}
-          </p>
-        {:else if hint}
-          <p class="mt-4 text-[12.5px] leading-relaxed text-muted-foreground">
-            {hint}
-          </p>
-        {/if}
+        </ol>
 
         {#if !isConnecting}
-          <div class="mt-6 flex items-center gap-2.5">
-            <Button size="md" fullWidth onclick={() => onReconnect?.()}>
-              <RotateCw size={15} strokeWidth={2.2} />
-              {t('ssh.reconnect', 'Reconnect')}
-            </Button>
-            {#if dismissible}
-              <Button
-                variant="secondary"
-                size="md"
-                onclick={() => (dismissed = true)}
-              >
-                <Eye size={15} strokeWidth={2} />
-                {t('ssh.viewOutput', 'Output')}
-              </Button>
-            {/if}
+          <div
+            transition:slide={{ duration: motion ? 260 : 0, easing: cubicOut }}
+          >
+            <div
+              class="pt-5"
+              in:fade={{ duration: motion ? 220 : 0, delay: motion ? 80 : 0 }}
+            >
+              {#if isError && shown.errorMessage}
+                <p
+                  class="line-clamp-3 rounded-lg border border-line-subtle bg-fill px-3 py-2.5 font-mono text-[11px] leading-relaxed break-words select-text text-fg-muted"
+                  title={shown.errorMessage}
+                >
+                  {shown.errorMessage}
+                </p>
+              {:else if hint}
+                <p
+                  class="text-center text-[12.5px] leading-relaxed text-fg-subtle"
+                >
+                  {hint}
+                </p>
+              {/if}
+
+              <div class="mt-4 flex flex-wrap gap-2">
+                <Button
+                  size="md"
+                  class="min-w-0 flex-[1_1_9rem]"
+                  onclick={() => onReconnect?.()}
+                >
+                  <RotateCw size={15} strokeWidth={2.2} />
+                  {t('ssh.reconnect', 'Reconnect')}
+                </Button>
+                {#if dismissible}
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    class="min-w-0 flex-[1_1_6rem]"
+                    onclick={() => (dismissed = true)}
+                  >
+                    <Eye size={15} strokeWidth={2} />
+                    {t('ssh.viewOutput', 'Output')}
+                  </Button>
+                {/if}
+              </div>
+            </div>
           </div>
         {/if}
       </div>
     </div>
   </div>
-{:else if dismissible && status !== SSHTerminalStatus.Open}
+{:else if dismissible && shown.status !== SSHTerminalStatus.Open}
   <button
     type="button"
     class="absolute right-3 bottom-3 z-10 inline-flex items-center gap-2 rounded-full border border-border bg-surface-raised/95 py-2 pr-4 pl-3.5 text-xs font-medium text-muted-foreground shadow-lg shadow-black/50 backdrop-blur-sm transition hover:border-white/20 hover:text-white"
-    transition:fade={{ duration: prefersReducedMotion.current ? 0 : 140 }}
+    transition:fade={{ duration: motion ? 160 : 0 }}
     onclick={() => (dismissed = false)}
   >
     <span
@@ -309,96 +323,205 @@
 {/if}
 
 <style>
-  .card {
-    background-image: linear-gradient(
-      to bottom,
-      rgb(var(--color-primary-rgb) / 0.05),
-      transparent 40%
+  .overlay {
+    container-type: size;
+  }
+
+  @container (max-height: 20rem) {
+    .steps {
+      display: none;
+    }
+  }
+
+  .glow {
+    position: absolute;
+    top: -7rem;
+    left: 50%;
+    width: 18rem;
+    height: 12rem;
+    translate: -50% 0;
+    border-radius: 9999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 450ms ease;
+  }
+
+  .glow-live {
+    background: radial-gradient(
+      closest-side,
+      rgb(var(--color-primary-rgb) / 0.14),
+      transparent
     );
   }
 
-  .card-error {
-    background-image: linear-gradient(
-      to bottom,
-      rgb(248 113 113 / 0.07),
-      transparent 40%
+  .glow-error {
+    background: radial-gradient(
+      closest-side,
+      rgb(248 113 113 / 0.12),
+      transparent
     );
+  }
+
+  .tone-live .glow-live,
+  .tone-error .glow-error {
+    opacity: 1;
   }
 
   .tile {
-    display: grid;
+    position: relative;
+    display: block;
     flex: none;
-    place-items: center;
-    width: 3rem;
-    height: 3rem;
-    border: 1px solid var(--color-border);
-    border-radius: 0.875rem;
-    background: rgb(255 255 255 / 0.04);
-    color: var(--color-muted-foreground);
+    width: 3.25rem;
+    height: 3.25rem;
+    overflow: hidden;
+    border-radius: 0.95rem;
+    background-color: rgb(255 255 255 / 0.1);
+    transition: background-color 400ms ease;
   }
 
-  .tile-live {
-    border-color: rgb(var(--color-primary-rgb) / 0.35);
-    background: rgb(var(--color-primary-rgb) / 0.12);
+  .tone-live .tile {
+    background-color: rgb(var(--color-primary-rgb) / 0.18);
+  }
+
+  .tone-error .tile {
+    background-color: rgb(248 113 113 / 0.35);
+  }
+
+  .tile-ring {
+    position: absolute;
+    inset: -50%;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      transparent 200deg,
+      rgb(var(--color-primary-rgb) / 0.25) 280deg,
+      rgb(var(--color-primary-rgb)) 360deg
+    );
+    opacity: 0;
+    transition: opacity 400ms ease;
+  }
+
+  .tile-ring.spinning {
+    opacity: 1;
+    animation: orbit 1.4s linear infinite;
+  }
+
+  .tile-face {
+    position: absolute;
+    inset: 1px;
+    display: grid;
+    place-items: center;
+    border-radius: calc(0.95rem - 1px);
+    background-color: var(--color-surface-raised);
+    box-shadow: inset 0 0 0 2rem rgb(255 255 255 / 0.04);
+    color: var(--color-fg-muted);
+    transition:
+      color 400ms ease,
+      box-shadow 400ms ease;
+  }
+
+  .tone-live .tile-face {
+    box-shadow: inset 0 0 0 2rem rgb(var(--color-primary-rgb) / 0.07);
     color: var(--color-primary);
   }
 
-  .tile-error {
-    border-color: rgb(248 113 113 / 0.4);
-    background: rgb(239 68 68 / 0.12);
+  .tone-error .tile-face {
+    box-shadow: inset 0 0 0 2rem rgb(248 113 113 / 0.07);
     color: rgb(252 165 165);
   }
 
-  .pip {
-    width: 0.45rem;
-    height: 0.45rem;
+  .bar {
+    position: relative;
+    display: block;
+    height: 3px;
+    overflow: hidden;
     border-radius: 9999px;
-    background: var(--color-primary);
-    box-shadow: 0 0 0 0 rgb(var(--color-primary-rgb) / 0.5);
-    animation: pulse 1.6s ease-out infinite;
+    background: rgb(255 255 255 / 0.07);
   }
 
-  .shimmer {
+  .fill {
     position: absolute;
     inset: 0;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition:
+      transform 450ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 300ms ease;
+  }
+
+  .step-done .fill,
+  .step-failed .fill {
+    transform: scaleX(1);
+  }
+
+  .step-failed .fill {
+    background: rgb(248 113 113);
+  }
+
+  .sweep {
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    border-radius: inherit;
     background: linear-gradient(
       90deg,
       transparent,
-      rgb(var(--color-primary-rgb) / 0.9),
+      rgb(var(--color-primary-rgb) / 0.95),
       transparent
     );
-    animation: sweep 1.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+    opacity: 0;
+    translate: -100% 0;
+    transition: opacity 250ms ease;
   }
 
-  .marker {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 1.15rem;
-    height: 1.15rem;
+  .step-active .sweep {
+    opacity: 1;
+  }
+
+  .step-active .sweep.running {
+    animation: sweep 1.3s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  }
+
+  .step-active .sweep:not(.running) {
+    width: 100%;
+    translate: 0 0;
+    opacity: 0.5;
+  }
+
+  .label {
+    color: var(--color-fg-subtle);
+    transition: color 300ms ease;
+  }
+
+  .step-active .label,
+  .step-done .label {
+    color: var(--color-fg-muted);
+  }
+
+  .step-failed .label {
+    color: rgb(252 165 165);
+  }
+
+  @keyframes orbit {
+    to {
+      rotate: 360deg;
+    }
   }
 
   @keyframes sweep {
     from {
-      transform: translateX(-100%);
+      translate: -100% 0;
     }
     to {
-      transform: translateX(100%);
-    }
-  }
-
-  @keyframes pulse {
-    70% {
-      box-shadow: 0 0 0 0.35rem rgb(var(--color-primary-rgb) / 0);
-    }
-    100% {
-      box-shadow: 0 0 0 0 rgb(var(--color-primary-rgb) / 0);
+      translate: 225% 0;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pip,
-    .shimmer {
+    .tile-ring,
+    .sweep {
       animation: none;
     }
   }

@@ -2,7 +2,9 @@
   import EditorPaneNode from './EditorPaneNode.svelte'
   import EditorGroup from './EditorGroup.svelte'
   import {
-    MIN_PANE_FRACTION,
+    editor,
+    effectiveGroupMin,
+    minNodeSize,
     resizeSplit,
     type LayoutNode,
   } from '@/lib/editorLayout.svelte'
@@ -19,12 +21,38 @@
   let containerEl = $state<HTMLDivElement | null>(null)
   let childEls = $state<HTMLDivElement[]>([])
 
+  let groupMin = $derived(
+    node.type === 'split'
+      ? effectiveGroupMin(
+          editor.layout.root,
+          node.orientation,
+          node.orientation === 'row'
+            ? editor.viewport.width
+            : editor.viewport.height,
+        )
+      : 0,
+  )
+
+  let childMins = $derived(
+    node.type === 'split'
+      ? node.children.map((child) =>
+          minNodeSize(child, node.orientation, groupMin),
+        )
+      : [],
+  )
+
   type DragState = {
     index: number
     startPos: number
     extent: number
     startSizes: number[]
     sizes: number[]
+  }
+
+  const measure = (el: HTMLElement | undefined) => {
+    if (!el || node.type !== 'split') return 0
+    const rect = el.getBoundingClientRect()
+    return node.orientation === 'row' ? rect.width : rect.height
   }
   let drag: DragState | null = null
 
@@ -38,14 +66,24 @@
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 
-    const rect = containerEl.getBoundingClientRect()
+    // minimum sizes can differ from the stored fractions, so start from
+    // what is on screen to keep the drag from jumping
+    const pixels = node.children.map((_, i) => measure(childEls[i]))
+    const extent = pixels.reduce((sum, value) => sum + value, 0)
+    if (extent === 0) return
+    const startSizes = pixels.map((value) => value / extent)
+
     drag = {
       index,
       startPos: node.orientation === 'row' ? event.clientX : event.clientY,
-      extent: node.orientation === 'row' ? rect.width : rect.height,
-      startSizes: [...node.sizes],
-      sizes: [...node.sizes],
+      extent,
+      startSizes,
+      sizes: [...startSizes],
     }
+    startSizes.forEach((size, i) => {
+      const el = childEls[i]
+      if (el) el.style.flexGrow = String(size)
+    })
 
     document.body.classList.add('velarvo-resizing')
     document.body.style.cursor =
@@ -61,10 +99,13 @@
     const { index, startSizes } = drag
     const pairTotal = startSizes[index] + startSizes[index + 1]
 
-    let first = startSizes[index] + deltaFraction
-    first = Math.max(
-      MIN_PANE_FRACTION,
-      Math.min(first, pairTotal - MIN_PANE_FRACTION),
+    const minFirst = childMins[index] / drag.extent
+    const maxFirst = pairTotal - childMins[index + 1] / drag.extent
+    if (minFirst > maxFirst) return
+
+    const first = Math.max(
+      minFirst,
+      Math.min(startSizes[index] + deltaFraction, maxFirst),
     )
     const second = pairTotal - first
 
@@ -101,7 +142,9 @@
       <div
         bind:this={childEls[index]}
         class="flex min-h-0 min-w-0"
-        style={`flex: ${node.sizes[index]} 1 0%;`}
+        style={`flex: ${node.sizes[index]} 1 0%; ${
+          node.orientation === 'row' ? 'min-width' : 'min-height'
+        }: ${childMins[index]}px;`}
       >
         <EditorPaneNode node={child} canClose={true} />
       </div>

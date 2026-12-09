@@ -3,8 +3,9 @@
   import type { IconComponent } from '@/types/icon'
   import IconButton from '@/components/ui/IconButton.svelte'
   import Input from '@/components/ui/Input.svelte'
-  import { fly } from 'svelte/transition'
+  import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion } from 'svelte/motion'
   import {
     Database,
     FolderTree,
@@ -30,6 +31,13 @@
   import type { SidebarItemDraft } from '@/types/sidebar'
 
   import SidebarAddSection from './sidebar/SidebarAddSection.svelte'
+  import SidebarResizeHandle from './sidebar/SidebarResizeHandle.svelte'
+  import {
+    SIDEBAR_DURATION,
+    SIDEBAR_EASE,
+    SIDEBAR_RAIL_WIDTH,
+    sidebarLayout,
+  } from './sidebar/sidebarLayout.svelte'
   import SidebarSection from './sidebar/SidebarSection.svelte'
   import { getMethodBadgeStyle, getSectionIcon } from './sidebar/sectionMeta'
   import { sidebarSections } from './sidebar/sidebarStore.svelte'
@@ -62,6 +70,15 @@
   let showAddSectionPanel = $state(false)
   let addSectionContainer = $state<HTMLDivElement | null>(null)
   let initializedExpanded = $state(false)
+
+  let viewportWidth = $state(window.innerWidth)
+  let expandedWidth = $derived(sidebarLayout.clampedWidth(viewportWidth))
+  let sidebarWidth = $derived(collapsed ? SIDEBAR_RAIL_WIDTH : expandedWidth)
+  let panelWidth = $derived(expandedWidth - SIDEBAR_RAIL_WIDTH - 1)
+  let animateWidth = $derived(!sidebarLayout.resizing || sidebarLayout.snapping)
+
+  const panelFade = (node: Element, { delay = 0 } = {}) =>
+    fade(node, { delay, duration: prefersReducedMotion.current ? 0 : 180 })
 
   let flyoutOpen = $state(false)
   let flyoutTimer = $state<ReturnType<typeof setTimeout> | null>(null)
@@ -348,10 +365,16 @@
   }
 </script>
 
+<svelte:window bind:innerWidth={viewportWidth} />
+
 <aside
-  class="relative z-200 flex h-full shrink-0 overflow-visible border-r border-sidebar-border bg-sidebar-background transition-all duration-300 ease-in-out {collapsed
-    ? 'w-[4.5rem]'
-    : 'w-[23rem]'}"
+  class={[
+    'relative z-200 flex h-full shrink-0 overflow-visible border-r border-sidebar-border bg-sidebar-background',
+    animateWidth && 'transition-[width] motion-reduce:transition-none',
+  ]}
+  style:width="{sidebarWidth}px"
+  style:transition-duration={animateWidth ? `${SIDEBAR_DURATION}ms` : null}
+  style:transition-timing-function={animateWidth ? SIDEBAR_EASE : null}
 >
   <nav
     class="flex w-[4.5rem] shrink-0 flex-col items-center gap-2 border-r border-sidebar-border bg-sidebar-rail px-2 py-4"
@@ -378,11 +401,13 @@
 
         <item.icon size={19} strokeWidth={2.1} />
 
-        <span
-          class="pointer-events-none absolute left-[3.2rem] z-500 hidden min-w-max rounded-lg border border-border bg-sidebar-tooltip px-2.5 py-1.5 text-xs font-medium text-white shadow-xl shadow-black/40 group-hover:block"
-        >
-          {item.shortLabel}
-        </span>
+        {#if !collapsed}
+          <span
+            class="pointer-events-none absolute left-[3.2rem] z-500 hidden min-w-max rounded-lg border border-border bg-sidebar-tooltip px-2.5 py-1.5 text-xs font-medium text-white shadow-xl shadow-black/40 group-hover:block"
+          >
+            {item.shortLabel}
+          </span>
+        {/if}
       </button>
     {/each}
   </nav>
@@ -499,7 +524,7 @@
           <div
             class="mx-2 rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground"
           >
-            No SSH connections match your search.
+            {t('sidebar.noSSHMatches')}
           </div>
         {/if}
 
@@ -551,10 +576,27 @@
   {/snippet}
 
   {#if !collapsed}
-    <section class="flex min-w-0 flex-1 flex-col bg-sidebar-panel">
-      {@render panelBody()}
-    </section>
+    <div
+      class="min-w-0 flex-1 overflow-hidden"
+      in:panelFade={{ delay: 60 }}
+      out:panelFade
+    >
+      <section
+        class="flex h-full min-w-0 flex-col bg-sidebar-panel"
+        style:width="{panelWidth}px"
+      >
+        {@render panelBody()}
+      </section>
+    </div>
   {/if}
+
+  <SidebarResizeHandle
+    {viewportWidth}
+    onresizestart={() => {
+      clearFlyoutTimer()
+      flyoutOpen = false
+    }}
+  />
 
   {#if collapsed && flyoutOpen}
     <div

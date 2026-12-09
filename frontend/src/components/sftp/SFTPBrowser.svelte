@@ -155,6 +155,16 @@
       : t('sftp.remote', 'Remote'),
   )
 
+  const paneLabelClipped = (chip: HTMLElement) => {
+    const text = chip.querySelector<HTMLElement>('[data-pane-label]')
+    if (!text || text.clientWidth <= 1) return true
+    return [...text.children].some(
+      (line) => line.scrollWidth > line.clientWidth,
+    )
+  }
+
+  let activeSide = $state<Side>('remote')
+
   const flash = (text: string, isError = false) =>
     notice.show({ text, isError })
 
@@ -634,10 +644,26 @@
   let menu = $state<Menu | null>(null)
 
   const openMenu = (side: Side, detail: Omit<Menu, 'side'>) => {
+    backgroundMenu = null
     menu = { side, ...detail }
   }
 
   const closeMenu = () => (menu = null)
+
+  let backgroundMenu = $state<{ side: Side; x: number; y: number } | null>(null)
+
+  const openBackgroundMenu = (side: Side, detail: { x: number; y: number }) => {
+    menu = null
+    backgroundMenu = { side, x: detail.x, y: detail.y }
+  }
+
+  const createFromMenu = (kind: EntryKind) => {
+    if (!backgroundMenu) return
+    const explorer = sides[backgroundMenu.side].explorer()
+    backgroundMenu = null
+    if (kind === 'folder') explorer?.startCreateFolder()
+    else explorer?.startCreateFile()
+  }
 
   let menuMulti = $derived((menu?.nodes.length ?? 0) > 1)
   let menuHasFiles = $derived(menu ? filesOf(menu.nodes).length > 0 : false)
@@ -737,31 +763,63 @@
   <MenuItem {icon} {label} {danger} onclick={fromMenu(label, action)} />
 {/snippet}
 
-{#snippet paneHeader(icon: IconComponent, label: string, side: Side)}
-  {@const SvelteComponent_1 = icon}
-  <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
-    <SvelteComponent_1 size={13} class="shrink-0 text-primary" />
+{#snippet paneLabel(
+  icon: IconComponent,
+  side: Side,
+  label: string,
+  detail: string,
+)}
+  {@const PaneIcon = icon}
+  <span
+    class="flex max-w-56 min-w-0 shrink items-center gap-2 pr-1 pl-0.5"
+    {@attach tooltip({
+      content: detail ? `${label} · ${detail}` : label,
+      placement: 'bottom-start',
+      when: paneLabelClipped,
+    })}
+  >
     <span
-      class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+      class={[
+        'flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-1',
+        side === 'remote'
+          ? 'bg-primary/12 text-primary ring-primary/25'
+          : 'bg-fill-active text-fg-muted ring-line',
+      ]}
     >
-      {label}
+      <PaneIcon size={13} />
     </span>
-    <IconButton
-      icon={FolderPlus}
-      size="xs"
-      class="ml-auto"
-      tooltipPlacement="bottom-end"
-      label={t('sftp.newFolder', 'New folder')}
-      onclick={() => void sides[side].explorer()?.startCreateFolder()}
-    />
-    <IconButton
-      icon={FilePlus}
-      size="xs"
-      tooltipPlacement="bottom-end"
-      label={t('sftp.newFile', 'New file')}
-      onclick={() => void sides[side].explorer()?.startCreateFile()}
-    />
-  </div>
+    <span
+      data-pane-label
+      class={[
+        'flex min-w-0 flex-col leading-tight transition-opacity @max-lg:sr-only',
+        activeSide !== side && 'opacity-60',
+      ]}
+    >
+      <span class="truncate text-xs font-semibold text-white">{label}</span>
+      {#if detail}
+        <span class="truncate font-mono text-[10px] text-muted-foreground">
+          {detail}
+        </span>
+      {/if}
+    </span>
+  </span>
+{/snippet}
+
+{#snippet paneActions(side: Side)}
+  <IconButton
+    icon={FolderPlus}
+    size="sm"
+    tooltipPlacement="bottom-end"
+    label={t('sftp.newFolder', 'New folder')}
+    onclick={() => void sides[side].explorer()?.startCreateFolder()}
+  />
+  <IconButton
+    icon={FilePlus}
+    size="sm"
+    tooltipPlacement="bottom-end"
+    label={t('sftp.newFile', 'New file')}
+    onclick={() => void sides[side].explorer()?.startCreateFile()}
+  />
 {/snippet}
 
 {#snippet historyButton(
@@ -793,10 +851,6 @@
       >
         <ArrowLeftRight size={14} class="text-primary" />
         {t('sftp.title', 'File transfer')}
-      </span>
-
-      <span class="truncate font-mono text-[11px] text-muted-foreground">
-        {remoteLabel}
       </span>
 
       {#if notice.current}
@@ -860,22 +914,21 @@
       </div>
     </header>
 
-    <div class="flex min-h-0 flex-1 flex-col @2xl:flex-row">
+    <div
+      class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain bg-surface-overlay @2xl:flex-row"
+    >
       <section
-        class="pane {dropSide === 'local' && dropNodeSide !== 'local'
+        class="pane border-b border-border @2xl:border-r @2xl:border-b-0 {dropSide ===
+          'local' && dropNodeSide !== 'local'
           ? 'pane-drop'
           : ''}"
         aria-label={t('sftp.thisMac', 'This computer')}
+        onfocusin={() => (activeSide = 'local')}
+        onpointerdowncapture={() => (activeSide = 'local')}
         ondragover={(event) => onPaneDragOver('local', event)}
         ondragleave={(event) => onPaneDragLeave('local', event)}
         ondrop={(event) => onPaneDrop('local', event)}
       >
-        {@render paneHeader(
-          HardDrive,
-          t('sftp.thisMac', 'This computer'),
-          'local',
-        )}
-
         <FileExplorer
           bind:this={localExplorer}
           dataSource={fileSystemExplorerDataSource}
@@ -900,8 +953,22 @@
             void createEntry('local', 'folder', detail)}
           onCreateFile={(detail) => void createEntry('local', 'file', detail)}
           onNodeContextMenu={(event) => openMenu('local', event)}
+          onBackgroundContextMenu={(detail) =>
+            openBackgroundMenu('local', detail)}
           onDeleteNodes={(detail) => askDelete('local', detail.nodes)}
-        />
+        >
+          {#snippet toolbarStart()}
+            {@render paneLabel(
+              HardDrive,
+              'local',
+              t('sftp.thisMac', 'This computer'),
+              '',
+            )}
+          {/snippet}
+          {#snippet toolbarEnd()}
+            {@render paneActions('local')}
+          {/snippet}
+        </FileExplorer>
       </section>
 
       <section
@@ -910,12 +977,12 @@
           ? 'pane-drop'
           : ''}"
         aria-label={t('sftp.server', 'Server')}
+        onfocusin={() => (activeSide = 'remote')}
+        onpointerdowncapture={() => (activeSide = 'remote')}
         ondragover={(event) => onPaneDragOver('remote', event)}
         ondragleave={(event) => onPaneDragLeave('remote', event)}
         ondrop={(event) => onPaneDrop('remote', event)}
       >
-        {@render paneHeader(Server, t('sftp.server', 'Server'), 'remote')}
-
         <FileExplorer
           bind:this={remoteExplorer}
           dataSource={remoteSource}
@@ -945,8 +1012,22 @@
           onNodeDrop={(event) => onNodeDrop('remote', event)}
           onNodeDropTarget={(event) => onNodeDropTarget('remote', event)}
           onNodeContextMenu={(event) => openMenu('remote', event)}
+          onBackgroundContextMenu={(detail) =>
+            openBackgroundMenu('remote', detail)}
           onDeleteNodes={(detail) => askDelete('remote', detail.nodes)}
-        />
+        >
+          {#snippet toolbarStart()}
+            {@render paneLabel(
+              Server,
+              'remote',
+              t('sftp.server', 'Server'),
+              remoteLabel,
+            )}
+          {/snippet}
+          {#snippet toolbarEnd()}
+            {@render paneActions('remote')}
+          {/snippet}
+        </FileExplorer>
       </section>
     </div>
   {/if}
@@ -959,6 +1040,25 @@
     onClose={() => (transfersOpen = false)}
   >
     <TransferQueue />
+  </FloatingDropdown>
+
+  <FloatingDropdown
+    open={Boolean(backgroundMenu)}
+    x={backgroundMenu?.x ?? 0}
+    y={backgroundMenu?.y ?? 0}
+    panelClass={MENU_PANEL_CLASS}
+    onClose={() => (backgroundMenu = null)}
+  >
+    <MenuItem
+      icon={FolderPlus}
+      label={t('sftp.newFolder', 'New folder')}
+      onclick={() => createFromMenu('folder')}
+    />
+    <MenuItem
+      icon={FilePlus}
+      label={t('sftp.newFile', 'New file')}
+      onclick={() => createFromMenu('file')}
+    />
   </FloatingDropdown>
 
   <FloatingDropdown
@@ -1065,8 +1165,10 @@
     display: flex;
     flex: 1 1 0;
     min-width: 0;
-    min-height: 0;
+    /* stacked panes keep a usable height; the area around them scrolls */
+    min-height: 13rem;
     flex-direction: column;
+    background: var(--color-surface-canvas);
   }
 
   .pane-drop::after {

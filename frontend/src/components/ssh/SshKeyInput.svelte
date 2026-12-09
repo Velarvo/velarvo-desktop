@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { revealInScroller } from '@/lib/scroll'
   import { tick } from 'svelte'
   import {
     Check,
@@ -57,7 +58,7 @@
   const scrollActiveIntoView = async () => {
     await tick()
     const active = document.getElementById(optionId(activeIndex))
-    active?.scrollIntoView({ block: 'nearest' })
+    revealInScroller(active)
   }
 
   const setActiveIndex = (index: number) => {

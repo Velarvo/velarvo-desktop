@@ -92,6 +92,19 @@ const buildTerminalTheme = () => ({
   brightMagenta: '#c4a0ff',
   brightCyan: '#67e8f9',
   brightWhite: themeColor('--color-foreground', '#fafafa'),
+  overviewRulerBorder: 'rgba(0, 0, 0, 0)',
+  scrollbarSliderBackground: themeColor(
+    '--color-scrollbar',
+    'rgba(255, 255, 255, 0.22)',
+  ),
+  scrollbarSliderHoverBackground: themeColor(
+    '--color-scrollbar-hover',
+    'rgba(255, 255, 255, 0.38)',
+  ),
+  scrollbarSliderActiveBackground: themeColor(
+    '--color-scrollbar-hover',
+    'rgba(255, 255, 255, 0.38)',
+  ),
 })
 
 const decode = (b64: string): Uint8Array =>
@@ -108,6 +121,7 @@ const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
     lineHeight: 1.2,
     cursorBlink: true,
     allowProposedApi: true,
+    overviewRuler: { width: 6 },
     theme: buildTerminalTheme(),
   })
 
@@ -204,6 +218,33 @@ const listen = (entry: TerminalEntry): ((sessionId: string) => void) => {
   }
 }
 
+const REMOTE_RESIZE_DELAY = 120
+const remoteResize = new WeakMap<
+  TerminalEntry,
+  { timer?: ReturnType<typeof setTimeout>; cols: number; rows: number }
+>()
+
+const syncOpenedSize = (entry: TerminalEntry, cols: number, rows: number) => {
+  clearTimeout(remoteResize.get(entry)?.timer)
+  remoteResize.set(entry, { cols, rows })
+  scheduleRemoteResize(entry)
+}
+
+const scheduleRemoteResize = (entry: TerminalEntry): void => {
+  const state = remoteResize.get(entry) ?? { cols: 0, rows: 0 }
+  remoteResize.set(entry, state)
+  clearTimeout(state.timer)
+  state.timer = setTimeout(() => {
+    const { cols, rows } = entry.term
+    if (!entry.sessionId || (cols === state.cols && rows === state.rows)) {
+      return
+    }
+    state.cols = cols
+    state.rows = rows
+    void GoTerminal.Resize(entry.sessionId, cols, rows)
+  }, REMOTE_RESIZE_DELAY)
+}
+
 const startSession = async (entry: TerminalEntry): Promise<void> => {
   setStatus(entry, SSHTerminalStatus.Connecting)
   entry.view.error = ''
@@ -231,6 +272,7 @@ const startSession = async (entry: TerminalEntry): Promise<void> => {
       return
     }
     phases.settle()
+    syncOpenedSize(entry, cols, rows)
 
     setStatus(entry, SSHTerminalStatus.Open)
     attach(sessionId)
@@ -258,9 +300,7 @@ export const fitTerminal = (entry: TerminalEntry): void => {
   } catch {
     return
   }
-  if (entry.sessionId) {
-    void GoTerminal.Resize(entry.sessionId, entry.term.cols, entry.term.rows)
-  }
+  scheduleRemoteResize(entry)
 }
 
 const disposeTerminal = (paneId: string): void => {

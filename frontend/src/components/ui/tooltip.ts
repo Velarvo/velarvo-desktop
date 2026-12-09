@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments'
+import { prefersReducedMotion } from 'svelte/motion'
 import { computePosition, isVertical } from '@/lib/floating'
 import type { Placement, Side } from '@/lib/floating'
 import { MOTION } from '@/lib/motion'
@@ -10,6 +11,7 @@ export interface TooltipOptions {
   shortcut?: string
   placement?: TooltipPlacement
   overflowOnly?: boolean
+  when?: (node: HTMLElement) => boolean
   delay?: number
   offset?: number
   disabled?: boolean
@@ -44,9 +46,6 @@ const ENTER_SHIFT: Record<Side, string> = {
 let lastHiddenAt = 0
 let hideActive: (() => void) | null = null
 let nextId = 0
-
-const prefersReducedMotion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), Math.max(min, max))
@@ -86,6 +85,7 @@ export const tooltip =
     shortcut = '',
     placement = 'top',
     overflowOnly = false,
+    when,
     delay = SHOW_DELAY,
     offset = 8,
     disabled = false,
@@ -140,6 +140,7 @@ export const tooltip =
       clearTimeout(timer)
       if (bubble || !node.isConnected) return
       if (overflowOnly && !isTruncated(node)) return
+      if (when && !when(node)) return
       hideActive?.()
 
       const rendered = renderBubble(id, content, shortcut)
@@ -153,7 +154,7 @@ export const tooltip =
         node.setAttribute('aria-describedby', id)
       }
 
-      if (!prefersReducedMotion()) {
+      if (!prefersReducedMotion.current) {
         bubble.animate(
           [
             { opacity: 0, transform: ENTER_SHIFT[side] },

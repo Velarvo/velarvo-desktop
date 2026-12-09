@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { tooltip } from '@/components/ui/tooltip'
-  import { ImageUp, LoaderCircle, X } from '@lucide/svelte'
+  import { ImagePlus, LoaderCircle, Trash2 } from '@lucide/svelte'
   import Alert from '@/components/ui/Alert.svelte'
   import Button from '@/components/ui/Button.svelte'
   import Field from '@/components/ui/Field.svelte'
@@ -51,12 +50,9 @@
     canvas: 'projects.create.iconCanvasError',
   }
 
-  const chooseIcon = async (event: Event) => {
-    const input = event.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
+  let dragging = $state(false)
 
+  const loadIcon = async (file: File) => {
     preparingIcon = true
     errorMessage = ''
     try {
@@ -67,6 +63,35 @@
     } finally {
       preparingIcon = false
     }
+  }
+
+  const chooseIcon = (event: Event) => {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) void loadIcon(file)
+  }
+
+  const hasFiles = (event: DragEvent) =>
+    Boolean(event.dataTransfer?.types.includes('Files'))
+
+  const onDragOver = (event: DragEvent) => {
+    if (busy || !hasFiles(event)) return
+    event.preventDefault()
+    dragging = true
+  }
+
+  const onDragLeave = (event: DragEvent) => {
+    const zone = event.currentTarget as HTMLElement
+    if (!zone.contains(event.relatedTarget as Node | null)) dragging = false
+  }
+
+  const onDrop = (event: DragEvent) => {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    dragging = false
+    const file = event.dataTransfer?.files[0]
+    if (file && !busy) void loadIcon(file)
   }
 
   const submit = async () => {
@@ -101,16 +126,33 @@
   onsubmit={submit}
   {onClose}
 >
-  <div class="flex items-start gap-4">
-    <div class="flex shrink-0 flex-col items-center gap-1.5 pt-1">
+  <div class="space-y-5">
+    <div
+      role="group"
+      aria-label={t('projects.create.icon')}
+      class={[
+        'flex items-center gap-4 rounded-lg border p-3 transition-colors',
+        dragging
+          ? 'border-primary/60 bg-primary/[0.06]'
+          : 'border-line-subtle bg-fill-subtle',
+      ]}
+      ondragover={onDragOver}
+      ondragleave={onDragLeave}
+      ondrop={onDrop}
+    >
       <button
         type="button"
-        class="group relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg bg-primary text-2xl font-black text-swatch-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] disabled:cursor-not-allowed"
-        aria-label={t('projects.create.chooseIcon')}
-        {@attach tooltip({
-          content: t('projects.create.chooseIcon'),
-          placement: 'bottom',
-        })}
+        class={[
+          'group relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl transition outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed',
+          icon
+            ? 'ring-1 ring-line'
+            : name.trim()
+              ? 'bg-primary text-2xl font-black text-swatch-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+              : 'border border-dashed border-line-strong text-fg-subtle hover:border-primary/60 hover:text-primary',
+        ]}
+        aria-label={icon
+          ? t('projects.create.changeIcon')
+          : t('projects.create.chooseIcon')}
         disabled={busy}
         onclick={() => fileInput?.click()}
       >
@@ -120,50 +162,80 @@
             src={icon.previewUrl}
             alt=""
           />
-        {:else}
+        {:else if name.trim()}
           {initial}
+        {:else}
+          <ImagePlus class="h-6 w-6" />
         {/if}
-        <span
-          class="absolute inset-0 flex items-center justify-center bg-black/55 text-white transition-opacity {preparingIcon
-            ? 'opacity-100'
-            : 'opacity-0 group-hover:opacity-100'}"
-        >
-          {#if preparingIcon}
-            <LoaderCircle class="h-5 w-5 animate-spin" />
-          {:else}
-            <ImageUp class="h-5 w-5" />
-          {/if}
-        </span>
+
+        {#if icon || name.trim() || preparingIcon}
+          <span
+            class={[
+              'absolute inset-0 flex items-center justify-center bg-black/55 text-white transition-opacity',
+              preparingIcon
+                ? 'opacity-100'
+                : 'opacity-0 group-hover:opacity-100',
+            ]}
+          >
+            {#if preparingIcon}
+              <LoaderCircle class="h-5 w-5 animate-spin" />
+            {:else}
+              <ImagePlus class="h-5 w-5" />
+            {/if}
+          </span>
+        {/if}
       </button>
 
-      {#if icon}
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-white"
-          disabled={busy}
-          onclick={() => setIcon(null)}
-        >
-          <X class="h-3 w-3" />
-          {t('projects.create.removeIcon')}
-        </button>
-      {/if}
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-medium text-white">
+          {t('projects.create.icon')}
+        </p>
+        <p class="mt-0.5 text-xs text-muted-foreground">
+          {dragging
+            ? t('projects.create.iconDrop')
+            : preparingIcon
+              ? t('projects.create.preparingIcon')
+              : t('projects.create.iconHint')}
+        </p>
+        <div class="mt-2 flex items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="xs"
+            disabled={busy}
+            onclick={() => fileInput?.click()}
+          >
+            {icon
+              ? t('projects.create.changeIcon')
+              : t('projects.create.chooseIcon')}
+          </Button>
+          {#if icon}
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={busy}
+              onclick={() => setIcon(null)}
+            >
+              <Trash2 class="h-3 w-3" />
+              {t('projects.create.removeIcon')}
+            </Button>
+          {/if}
+        </div>
+      </div>
     </div>
 
-    <div class="min-w-0 flex-1">
-      <Field
-        label={t('projects.create.name')}
-        for="project-name"
-        hint={t('projects.create.iconHint')}
-      >
-        <Input
-          id="project-name"
-          placeholder={t('projects.create.namePlaceholder')}
-          autocomplete="off"
-          disabled={submitting}
-          bind:value={name}
-        />
-      </Field>
-    </div>
+    <Field label={t('projects.create.name')} for="project-name">
+      <Input
+        id="project-name"
+        placeholder={t('projects.create.namePlaceholder')}
+        autocomplete="off"
+        disabled={submitting}
+        bind:value={name}
+      />
+    </Field>
+
+    {#if errorMessage}
+      <Alert variant="destructive" message={errorMessage} />
+    {/if}
   </div>
 
   <input
@@ -173,12 +245,6 @@
     accept={ICON_ACCEPT}
     onchange={chooseIcon}
   />
-
-  {#if errorMessage}
-    <div class="mt-4">
-      <Alert variant="destructive" message={errorMessage} />
-    </div>
-  {/if}
 
   {#snippet footer()}
     <Button variant="ghost" size="sm" disabled={busy} onclick={onClose}>

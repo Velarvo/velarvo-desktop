@@ -11,7 +11,7 @@
       "passwordPlaceholder": "Alespoň 12 znaků",
       "confirmPasswordPlaceholder": "Zadejte heslo znovu",
       "passwordStrength": "Síla hesla",
-      "creatingVault": "Vytváření vaultu...",
+      "creatingVault": "Vytváření vaultu…",
       "validation": {
         "passwordMin": "Hlavní heslo musí mít alespoň 12 znaků"
       },
@@ -44,7 +44,7 @@
       "masterPassword": "Hlavní heslo",
       "passwordPlaceholder": "Zadejte hlavní heslo",
       "submit": "Odemknout vault",
-      "submitting": "Odemykání...",
+      "submitting": "Odemykání…",
       "validation": {
         "passwordRequired": "Hlavní heslo je povinné"
       }
@@ -92,7 +92,7 @@
     "cancel": "Zrušit",
     "back": "Zpět",
     "continue": "Pokračovat",
-    "loading": "Načítání...",
+    "loading": "Načítání…",
     "e2eEncrypted": "End-to-end šifrovaný vault",
     "and": "a",
     "close": "Zavřít",
@@ -103,6 +103,7 @@
     "confirm": "Confirm",
     "copied": "Zkopírováno",
     "copy": "Kopírovat",
+    "clear": "Vymazat",
     "optional": "Volitelné"
   },
   "vaultLayout": {
@@ -121,7 +122,7 @@
       "vault": "Vault",
       "vaultDescription": "Odemčený pro tuto relaci. Po zamčení bude znovu potřeba master password.",
       "lockVault": "Zamknout",
-      "locking": "Zamykám...",
+      "locking": "Zamykám…",
       "autoLock": "Automatické zamčení",
       "autoLockDescription": "Vault se sám zamkne po této době nečinnosti.",
       "unlockMethod": "Způsob odemčení",
@@ -139,15 +140,17 @@
   "projects": {
     "create": {
       "badge": "Nový projekt",
-      "title": "Přidat nový projekt",
-      "subtitle": "Vytvořte nový projekt, pro který budete spravovat připojení.",
-      "name": "Název projektu",
+      "title": "Nový projekt",
+      "subtitle": "Projekt sdružuje servery a přístupy.",
+      "name": "Název",
       "namePlaceholder": "Název projektu",
-      "icon": "Obrázek projektu",
-      "iconHint": "Nahrajte čtvercovou ikonu nebo obrázek.",
-      "chooseIcon": "Vybrat obrázek",
-      "removeIcon": "Odebrat obrázek projektu",
-      "preparingIcon": "Připravuji obrázek...",
+      "icon": "Ikona projektu",
+      "iconHint": "PNG, JPG nebo WebP. Ořízne se na čtverec.",
+      "chooseIcon": "Nahrát obrázek",
+      "iconDrop": "Pusťte obrázek sem",
+      "changeIcon": "Změnit",
+      "removeIcon": "Odebrat",
+      "preparingIcon": "Připravuji obrázek…",
       "iconUnsupported": "Vyberte PNG, JPG nebo WebP obrázek.",
       "iconTooLarge": "Obrázek je i po zmenšení pořád moc velký.",
       "iconCanvasError": "Zpracování obrázku není dostupné.",
@@ -156,7 +159,7 @@
       "previewFallback": "Název projektu",
       "previewMeta": "Lokální vault projekt",
       "create": "Vytvořit projekt",
-      "creating": "Vytváření projektu...",
+      "creating": "Vytvářím projekt…",
       "close": "Zavřít modal",
       "validation": {
         "nameRequired": "Název projektu je povinný"
@@ -165,17 +168,17 @@
   },
   "workspaces": {
     "create": {
-      "title": "Vytvořit workspace",
-      "subtitle": "Workspace sdružuje prostředí v rámci projektu — například produkci, staging nebo lokál.",
+      "title": "Nový workspace",
+      "subtitle": "Workspace rozděluje projekt na samostatná prostředí.",
       "projectContext": "Projekt:",
-      "name": "Název workspace",
+      "name": "Název",
       "namePlaceholder": "Název workspace",
       "color": "Barevný akcent",
       "preview": "Náhled",
       "previewFallback": "Nový workspace",
       "previewMeta": "Workspace ve vybraném projektu",
       "create": "Vytvořit workspace",
-      "creating": "Vytváření workspace...",
+      "creating": "Vytvářím workspace…",
       "close": "Zavřít modal",
       "validation": {
         "nameRequired": "Název workspace je povinný.",
@@ -188,18 +191,18 @@
     "projectSwitcherTitle": "Přepínač projektů",
     "projectSwitcherSubtitle": "Vyberte projekt",
     "createProject": "Vytvořit projekt",
-    "projectsLoading": "Načítání projektů...",
+    "projectsLoading": "Načítání projektů…",
     "projectsEmpty": "Zatím tu nejsou žádné projekty. Vytvořte první a začněte si organizovat vault.",
     "addProject": "Přidat projekt",
     "workspaceFallback": "Workspace",
     "workspaceSwitcherTitle": "Přepínač workspace",
     "workspaceSwitcherSubtitle": "Nejprve vyberte projekt pro zobrazení workspace",
     "workspaceNoProject": "Pro správu workspace vyberte projekt.",
-    "workspacesLoading": "Načítání workspace...",
+    "workspacesLoading": "Načítání workspace…",
     "workspacesEmpty": "Pro tento projekt zatím nejsou žádné workspace. Vytvořte první.",
     "createWorkspace": "Vytvořit workspace",
     "addWorkspace": "Přidat workspace",
-    "search": "Hledat...",
+    "search": "Hledat…",
     "openSecuritySettings": "Otevřít nastavení zabezpečení",
     "toggleSidebar": "Přepnout sidebar"
   },
@@ -210,8 +213,8 @@
       "size": "Velikost",
       "modified": "Upraveno"
     },
-    "searchPlaceholder": "Hledat soubory...",
-    "loading": "Načítání souborů...",
+    "searchPlaceholder": "Hledat soubory…",
+    "loading": "Načítání souborů…",
     "empty": "Nebyly nalezeny žádné soubory",
     "openContainer": "Otevřít složku",
     "showHidden": "Zobrazit skryté soubory",
@@ -238,6 +241,8 @@
     "empty": "Zatím nemáte žádné sekce. Níže přidejte svou první vlastní sekci.",
     "addSection": "Přidat sekci",
     "resourceTypes": "Typy zdrojů",
+    "resize": "Změnit šířku sidebaru",
+    "noSSHMatches": "Hledání neodpovídá žádné SSH spojení.",
     "collections": "Kolekce",
     "sectionNamePlaceholder": "Název sekce",
     "blockNamePlaceholder": "Název bloku",
@@ -282,19 +287,19 @@
       "ssh": {
         "eyebrow": "Přístup",
         "title": "SSH připojení",
-        "searchPlaceholder": "Hledat SSH hosty...",
+        "searchPlaceholder": "Hledat SSH hosty…",
         "empty": "Zatím tu nejsou žádná SSH připojení."
       },
       "ftp": {
         "eyebrow": "Přenos",
         "title": "Koncové body pro přenos souborů",
-        "searchPlaceholder": "Hledat FTP koncové body...",
+        "searchPlaceholder": "Hledat FTP koncové body…",
         "empty": "Zatím tu nejsou žádné FTP koncové body."
       },
       "databases": {
         "eyebrow": "Data",
         "title": "Databáze",
-        "searchPlaceholder": "Hledat připojení...",
+        "searchPlaceholder": "Hledat připojení…",
         "empty": "Zatím tu nejsou žádná databázová připojení."
       }
     },
@@ -411,7 +416,7 @@
     "upload": "Nahrát",
     "uploaded": "Nahráno",
     "deleteTitle": "Smazat ze serveru?",
-    "previewLoading": "Načítám soubor...",
+    "previewLoading": "Načítám soubor…",
     "previewBinary": "Tenhle soubor nejde zobrazit. Otevřeš ho až po přenosu.",
     "previewTooLarge": "Soubor je na náhled moc velký. Otevřeš ho až po přenosu.",
     "previewTruncated": "Zobrazen začátek souboru",
@@ -427,7 +432,8 @@
   },
   "editor": {
     "kindSession": "Relace",
-    "kindConnection": "Připojení"
+    "kindConnection": "Připojení",
+    "noRoomToSplit": "Na rozdělení tu není dost místa"
   },
   "launcher": {
     "title": "Spustit relaci",

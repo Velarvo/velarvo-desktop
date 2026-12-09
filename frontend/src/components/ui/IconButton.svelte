@@ -18,6 +18,8 @@
     tooltip?: string | boolean
     tooltipPlacement?: TooltipPlacement
     danger?: boolean
+    /** looks disabled and ignores clicks, but keeps its tooltip */
+    inactive?: boolean
     ref?: HTMLButtonElement | null
     class?: string
     iconClass?: string
@@ -32,6 +34,8 @@
     tooltip = true,
     tooltipPlacement = 'top',
     danger = false,
+    inactive = false,
+    onclick,
     type = 'button',
     ref = $bindable(null),
     class: className = '',
@@ -67,12 +71,22 @@
     disabled: tooltip === false,
   })}
   aria-pressed={pressed}
+  aria-disabled={inactive || undefined}
+  onclick={(event) => {
+    if (inactive) {
+      event.preventDefault()
+      return
+    }
+    onclick?.(event)
+  }}
   class={[
     'inline-flex shrink-0 items-center justify-center rounded-md transition outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-40',
     boxes[size],
-    variants[variant],
-    pressed && variant === 'ghost' && 'bg-primary/10 text-primary',
-    danger && 'hover:bg-destructive/15 hover:text-red-300',
+    inactive
+      ? 'cursor-default text-muted-foreground opacity-40'
+      : variants[variant],
+    !inactive && pressed && variant === 'ghost' && 'bg-primary/10 text-primary',
+    !inactive && danger && 'hover:bg-destructive/15 hover:text-red-300',
     className,
   ]}
   {...rest}

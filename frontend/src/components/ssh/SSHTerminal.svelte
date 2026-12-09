@@ -64,7 +64,7 @@
 </script>
 
 <div class="flex h-full min-h-0 w-full flex-col bg-surface-canvas">
-  <div class="relative min-h-0 flex-1 overflow-hidden p-2">
+  <div class="relative min-h-0 flex-1 overflow-clip p-2">
     <div
       {@attach mountTerminal(mountedPaneId, mountedConnectionId)}
       class="h-full w-full select-text"

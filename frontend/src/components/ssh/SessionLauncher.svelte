@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { revealInScroller } from '@/lib/scroll'
   import { tooltip } from '@/components/ui/tooltip'
   import { tick } from 'svelte'
   import { CornerDownLeft, Plus, Search, Server } from '@lucide/svelte'
@@ -26,6 +27,7 @@
   let query = $state('')
   let activeIndex = $state(0)
   let searchInput = $state<HTMLInputElement | null>(null)
+  let listElement = $state<HTMLUListElement | null>(null)
 
   const byRelevance = (a: SSHConnection, b: SSHConnection): number =>
     Number(isSSHConnected(b)) - Number(isSSHConnected(a)) ||
@@ -69,17 +71,22 @@
       data: {},
     })
 
+  const moveActive = (delta: number) => {
+    const count = Math.max(connections.length, 1)
+    activeIndex = (activeIndex + delta + count) % count
+    // the list or the whole launcher scrolls, depending on pane height
+    revealInScroller(listElement?.children[activeIndex])
+  }
+
   const onKeydown = (event: KeyboardEvent) => {
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault()
-        activeIndex = (activeIndex + 1) % Math.max(connections.length, 1)
+        moveActive(1)
         break
       case 'ArrowUp':
         event.preventDefault()
-        activeIndex =
-          (activeIndex - 1 + connections.length) %
-          Math.max(connections.length, 1)
+        moveActive(-1)
         break
       case 'Enter': {
         const connection = connections[activeIndex]
@@ -93,129 +100,159 @@
   }
 </script>
 
-<div class="h-full overflow-y-auto bg-surface-canvas">
-  <div class="mx-auto flex w-full max-w-2xl flex-col px-6 pt-[12vh] pb-10">
-    <header class="flex items-end justify-between gap-4">
-      <div>
-        <h2 class="text-lg font-semibold tracking-tight text-white">
-          {t('launcher.title')}
-        </h2>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {t('launcher.subtitle')}
-        </p>
-      </div>
+<div class="launcher h-full min-h-0 w-full flex-1 bg-surface-canvas">
+  <div
+    class="launcher-scroller flex h-full flex-col overflow-y-auto overscroll-contain px-4 py-4 @sm:px-6 @sm:py-6"
+  >
+    <div
+      class="launcher-body mx-auto my-auto flex max-h-full min-h-0 w-full max-w-2xl flex-col"
+    >
+      <header
+        class="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3"
+      >
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-white">
+            {t('launcher.title')}
+          </h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            {t('launcher.subtitle')}
+          </p>
+        </div>
+        {#if hasAny}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!canCreate}
+            onclick={createConnection}
+          >
+            <Plus class="h-4 w-4" />
+            {t('launcher.newConnection')}
+          </Button>
+        {/if}
+      </header>
+
       {#if hasAny}
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!canCreate}
-          onclick={createConnection}
+        <Input
+          size="lg"
+          class="mt-5 shrink-0"
+          bind:ref={searchInput}
+          bind:value={query}
+          onkeydown={onKeydown}
+          autocomplete="off"
+          spellcheck="false"
+          aria-label={t('launcher.searchPlaceholder')}
+          placeholder={t('launcher.searchPlaceholder')}
         >
-          <Plus class="h-4 w-4" />
-          {t('launcher.newConnection')}
-        </Button>
-      {/if}
-    </header>
+          {#snippet leading()}
+            <Search class="h-4 w-4" />
+          {/snippet}
+        </Input>
 
-    {#if hasAny}
-      <Input
-        size="lg"
-        class="mt-6"
-        bind:ref={searchInput}
-        bind:value={query}
-        onkeydown={onKeydown}
-        autocomplete="off"
-        spellcheck="false"
-        aria-label={t('launcher.searchPlaceholder')}
-        placeholder={t('launcher.searchPlaceholder')}
-      >
-        {#snippet leading()}
-          <Search class="h-4 w-4" />
-        {/snippet}
-      </Input>
-
-      <ul
-        class="mt-3 overflow-hidden rounded-md border border-border bg-fill-subtle"
-      >
-        {#each connections as connection, index (connection.id)}
-          {@const active = index === activeIndex}
-          <li class="border-b border-border last:border-b-0">
-            <button
-              type="button"
-              class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors {active
-                ? 'bg-fill-hover'
-                : 'hover:bg-fill'}"
-              onmouseenter={() => (activeIndex = index)}
-              onclick={() => launch(connection)}
-            >
-              <span
-                class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-subtle bg-fill text-muted-foreground"
+        <ul
+          bind:this={listElement}
+          class="launcher-list mt-3 min-h-0 overflow-y-auto overscroll-contain rounded-md border border-border bg-fill-subtle"
+        >
+          {#each connections as connection, index (connection.id)}
+            {@const active = index === activeIndex}
+            <li class="border-b border-border last:border-b-0">
+              <button
+                type="button"
+                class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors {active
+                  ? 'bg-fill-hover'
+                  : 'hover:bg-fill'}"
+                onmouseenter={() => (activeIndex = index)}
+                onclick={() => launch(connection)}
               >
-                {#if connection.os}
-                  <OsIcon os={connection.os} size={15} />
-                {:else}
-                  <Server class="h-4 w-4" />
-                {/if}
-                {#if isSSHConnected(connection)}
-                  <span
-                    class="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface-canvas bg-primary"
-                    {@attach tooltip({ content: t('ssh.connected') })}
-                  ></span>
-                {/if}
-              </span>
-
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-medium text-white">
-                  {connection.name}
+                <span
+                  class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-subtle bg-fill text-muted-foreground"
+                >
+                  {#if connection.os}
+                    <OsIcon os={connection.os} size={15} />
+                  {:else}
+                    <Server class="h-4 w-4" />
+                  {/if}
+                  {#if isSSHConnected(connection)}
+                    <span
+                      class="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface-canvas bg-primary"
+                      {@attach tooltip({ content: t('ssh.connected') })}
+                    ></span>
+                  {/if}
                 </span>
-                <span class="block truncate text-xs text-muted-foreground">
-                  {connection.username}@{connection.host}{connection.port !== 22
-                    ? `:${connection.port}`
-                    : ''}
-                </span>
-              </span>
 
-              <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {formatRelativeTime(connection.lastUsedAt)}
-              </span>
-              <CornerDownLeft
-                class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-opacity {active
-                  ? 'opacity-100'
-                  : 'opacity-0'}"
-              />
-            </button>
-          </li>
-        {:else}
-          <li class="px-4 py-8 text-center text-sm text-muted-foreground">
-            {t('launcher.noMatches')}
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <div
-        class="mt-6 flex flex-col items-center rounded-md border border-dashed border-border px-6 py-12 text-center"
-      >
-        <span
-          class="flex h-10 w-10 items-center justify-center rounded-lg border border-line-subtle bg-fill text-muted-foreground"
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium text-white">
+                    {connection.name}
+                  </span>
+                  <span class="block truncate text-xs text-muted-foreground">
+                    {connection.username}@{connection.host}{connection.port !==
+                    22
+                      ? `:${connection.port}`
+                      : ''}
+                  </span>
+                </span>
+
+                <span
+                  class="hidden shrink-0 text-xs text-muted-foreground tabular-nums @[420px]:inline"
+                >
+                  {formatRelativeTime(connection.lastUsedAt)}
+                </span>
+                <CornerDownLeft
+                  class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-opacity {active
+                    ? 'opacity-100'
+                    : 'opacity-0'}"
+                />
+              </button>
+            </li>
+          {:else}
+            <li class="px-4 py-8 text-center text-sm text-muted-foreground">
+              {t('launcher.noMatches')}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <div
+          class="launcher-list mt-5 flex min-h-0 flex-col items-center overflow-y-auto rounded-md border border-dashed border-border px-6 py-8 text-center"
         >
-          <Server class="h-5 w-5" />
-        </span>
-        <p class="mt-4 text-sm font-medium text-white">
-          {t('launcher.empty')}
-        </p>
-        <p class="mt-1 max-w-xs text-sm text-muted-foreground">
-          {t('launcher.emptyHint')}
-        </p>
-        <Button
-          class="mt-5"
-          size="sm"
-          disabled={!canCreate}
-          onclick={createConnection}
-        >
-          <Plus class="h-4 w-4" />
-          {t('launcher.newConnection')}
-        </Button>
-      </div>
-    {/if}
+          <span
+            class="flex h-10 w-10 items-center justify-center rounded-lg border border-line-subtle bg-fill text-muted-foreground"
+          >
+            <Server class="h-5 w-5" />
+          </span>
+          <p class="mt-4 text-sm font-medium text-white">
+            {t('launcher.empty')}
+          </p>
+          <p class="mt-1 max-w-xs text-sm text-muted-foreground">
+            {t('launcher.emptyHint')}
+          </p>
+          <Button
+            class="mt-5"
+            size="sm"
+            disabled={!canCreate}
+            onclick={createConnection}
+          >
+            <Plus class="h-4 w-4" />
+            {t('launcher.newConnection')}
+          </Button>
+        </div>
+      {/if}
+    </div>
   </div>
 </div>
+
+<style>
+  .launcher {
+    container-type: size;
+  }
+
+  /* in a low pane the whole launcher scrolls instead of the list */
+  @container (max-height: 26rem) {
+    .launcher-body {
+      max-height: none;
+    }
+
+    .launcher-list {
+      flex-shrink: 0;
+      overflow: visible;
+    }
+  }
+</style>

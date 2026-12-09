@@ -686,14 +686,18 @@
   </div>
 
   <footer
-    class="flex shrink-0 items-center gap-2 border-t border-border bg-surface-base px-4 py-2.5"
+    class="flex shrink-0 items-center gap-2 border-t border-border bg-surface-base px-4 py-2.5 @max-sm:px-3"
   >
     {#if isConnected || justSaved.current}
-      <span class="flex items-center gap-2 text-xs text-primary">
-        <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
-        {isConnected
-          ? t('ssh.connected', 'Connected')
-          : t('ssh.saved', 'Saved')}
+      {@const statusLabel = isConnected
+        ? t('ssh.connected', 'Connected')
+        : t('ssh.saved', 'Saved')}
+      <span
+        class="flex min-w-0 items-center gap-2 text-xs text-primary"
+        {@attach tooltip({ content: statusLabel })}
+      >
+        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+        <span class="truncate @max-md:sr-only">{statusLabel}</span>
       </span>
     {/if}
 
@@ -714,6 +718,7 @@
     </Button>
     <Button
       size="sm"
+      class="@max-md:pr-3 @max-md:[&_kbd]:hidden"
       shortcut={`${modKey}↵`}
       disabled={busy || keyBusy}
       onclick={connect}

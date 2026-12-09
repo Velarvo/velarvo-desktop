@@ -11,7 +11,7 @@
       "passwordPlaceholder": "At least 12 characters",
       "confirmPasswordPlaceholder": "Enter password again",
       "passwordStrength": "Password strength",
-      "creatingVault": "Creating vault...",
+      "creatingVault": "Creating vault…",
       "validation": {
         "passwordMin": "Master password must be at least 12 characters"
       },
@@ -44,7 +44,7 @@
       "subtitle": "Enter your master password to decrypt the local vault key for this session.",
       "passwordPlaceholder": "Enter your master password",
       "submit": "Unlock vault",
-      "submitting": "Unlocking...",
+      "submitting": "Unlocking…",
       "validation": {
         "passwordRequired": "Master password is required."
       }
@@ -92,7 +92,7 @@
     "cancel": "Cancel",
     "back": "Back",
     "continue": "Continue",
-    "loading": "Loading...",
+    "loading": "Loading…",
     "e2eEncrypted": "End-to-end encrypted vault",
     "and": "and",
     "close": "Close",
@@ -103,6 +103,7 @@
     "confirm": "Confirm",
     "copied": "Copied",
     "copy": "Copy",
+    "clear": "Clear",
     "optional": "Optional"
   },
   "vaultLayout": {
@@ -121,7 +122,7 @@
       "vault": "Vault",
       "vaultDescription": "Unlocked for this session. Locking it asks for the master password again.",
       "lockVault": "Lock now",
-      "locking": "Locking...",
+      "locking": "Locking…",
       "autoLock": "Auto-lock",
       "autoLockDescription": "The vault locks itself after this period of inactivity.",
       "unlockMethod": "Unlock method",
@@ -139,15 +140,17 @@
   "projects": {
     "create": {
       "badge": "New Project",
-      "title": "Create a new project",
-      "subtitle": "Create a new project to manage connections.",
-      "name": "Project Name",
+      "title": "New project",
+      "subtitle": "A project groups servers and credentials.",
+      "name": "Name",
       "namePlaceholder": "Project name",
-      "icon": "Project Image",
-      "iconHint": "Upload a square icon or image.",
-      "chooseIcon": "Choose image",
-      "removeIcon": "Remove project image",
-      "preparingIcon": "Preparing image...",
+      "icon": "Project icon",
+      "iconHint": "PNG, JPG or WebP. Cropped to a square.",
+      "chooseIcon": "Upload image",
+      "iconDrop": "Drop the image here",
+      "changeIcon": "Change",
+      "removeIcon": "Remove",
+      "preparingIcon": "Preparing image…",
       "iconUnsupported": "Choose a PNG, JPG or WebP image.",
       "iconTooLarge": "This image is still too large after resizing.",
       "iconCanvasError": "Image processing is not available.",
@@ -156,7 +159,7 @@
       "previewFallback": "New Project",
       "previewMeta": "Local vault project",
       "create": "Create project",
-      "creating": "Creating project...",
+      "creating": "Creating project…",
       "close": "Close create project modal",
       "validation": {
         "nameRequired": "Project name is required."
@@ -165,17 +168,17 @@
   },
   "workspaces": {
     "create": {
-      "title": "Create a workspace",
-      "subtitle": "Workspaces group environments inside a project, like production, staging or local.",
+      "title": "New workspace",
+      "subtitle": "A workspace splits a project into separate environments.",
       "projectContext": "Project:",
-      "name": "Workspace Name",
+      "name": "Name",
       "namePlaceholder": "Workspace name",
       "color": "Accent color",
       "preview": "Preview",
       "previewFallback": "New Workspace",
       "previewMeta": "Workspace inside the selected project",
       "create": "Create workspace",
-      "creating": "Creating workspace...",
+      "creating": "Creating workspace…",
       "close": "Close create workspace modal",
       "validation": {
         "nameRequired": "Workspace name is required.",
@@ -188,18 +191,18 @@
     "projectSwitcherTitle": "Project Switcher",
     "projectSwitcherSubtitle": "Choose your active vault project",
     "createProject": "Create project",
-    "projectsLoading": "Loading projects...",
+    "projectsLoading": "Loading projects…",
     "projectsEmpty": "No projects yet. Create your first one to start organizing your vault.",
     "addProject": "Add Project",
     "workspaceFallback": "Workspace",
     "workspaceSwitcherTitle": "Workspace Switcher",
     "workspaceSwitcherSubtitle": "Select a project first to see workspaces",
     "workspaceNoProject": "Select a project to manage its workspaces.",
-    "workspacesLoading": "Loading workspaces...",
+    "workspacesLoading": "Loading workspaces…",
     "workspacesEmpty": "No workspaces yet for this project. Create the first one to get started.",
     "createWorkspace": "Create workspace",
     "addWorkspace": "Add Workspace",
-    "search": "Search...",
+    "search": "Search…",
     "openSecuritySettings": "Open security settings",
     "toggleSidebar": "Toggle sidebar"
   },
@@ -210,8 +213,8 @@
       "size": "Size",
       "modified": "Modified"
     },
-    "searchPlaceholder": "Search files...",
-    "loading": "Loading files...",
+    "searchPlaceholder": "Search files…",
+    "loading": "Loading files…",
     "empty": "No files found",
     "openContainer": "Open folder",
     "showHidden": "Show hidden files",
@@ -238,6 +241,8 @@
     "empty": "You don't have any sections yet. Add your first custom section below.",
     "addSection": "Add section",
     "resourceTypes": "Resource types",
+    "resize": "Resize sidebar",
+    "noSSHMatches": "No SSH connections match your search.",
     "collections": "Collections",
     "sectionNamePlaceholder": "Section name",
     "blockNamePlaceholder": "Block name",
@@ -282,19 +287,19 @@
       "ssh": {
         "eyebrow": "Access",
         "title": "SSH Connections",
-        "searchPlaceholder": "Search SSH hosts...",
+        "searchPlaceholder": "Search SSH hosts…",
         "empty": "No SSH connections yet."
       },
       "ftp": {
         "eyebrow": "Transfer",
         "title": "File Transfer Endpoints",
-        "searchPlaceholder": "Search FTP endpoints...",
+        "searchPlaceholder": "Search FTP endpoints…",
         "empty": "No file transfer endpoints yet."
       },
       "databases": {
         "eyebrow": "Data",
         "title": "Databases",
-        "searchPlaceholder": "Search connections...",
+        "searchPlaceholder": "Search connections…",
         "empty": "No database connections yet."
       }
     },
@@ -411,7 +416,7 @@
     "upload": "Upload",
     "uploaded": "Uploaded",
     "deleteTitle": "Delete from the server?",
-    "previewLoading": "Reading the file...",
+    "previewLoading": "Reading the file…",
     "previewBinary": "This file has no preview. Transfer it to open it.",
     "previewTooLarge": "This file is too large to preview. Transfer it to open it.",
     "previewTruncated": "Showing the beginning of the file",
@@ -427,7 +432,8 @@
   },
   "editor": {
     "kindSession": "Session",
-    "kindConnection": "Connection"
+    "kindConnection": "Connection",
+    "noRoomToSplit": "Not enough room to split"
   },
   "launcher": {
     "title": "Start a session",

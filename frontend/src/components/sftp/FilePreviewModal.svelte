@@ -92,7 +92,7 @@
         class="flex flex-1 items-center justify-center gap-2 px-5 py-10 text-sm text-muted-foreground"
       >
         <LoaderCircle class="h-4 w-4 animate-spin" />
-        {t('sftp.previewLoading', 'Reading the file...')}
+        {t('sftp.previewLoading', 'Reading the file…')}
       </div>
     {:else if error}
       <div
