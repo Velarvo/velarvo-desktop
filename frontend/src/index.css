@@ -84,6 +84,16 @@
   --color-sidebar-border: #262626;
   --color-sidebar-ring: #12ce90;
 }
+
+/* the editor tab bar plus a page header line up with the sidebar panel header */
+@theme {
+  --spacing-tab-bar: 2.25rem;
+  --spacing-panel-header: 7.75rem;
+  --spacing-page-header: calc(
+    var(--spacing-panel-header) - var(--spacing-tab-bar)
+  );
+}
+
 .drag-region {
   -webkit-app-region: drag;
   --wails-draggable: drag;

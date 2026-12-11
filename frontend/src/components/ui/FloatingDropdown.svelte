@@ -58,7 +58,13 @@
   const dropdownId = `dropdown-${Math.random().toString(36).slice(2, 10)}`
 
   const portalToBody: Attachment<HTMLElement> = (node) => {
-    document.body.appendChild(node)
+    // a modal dialog sits in the top layer above body, so stay inside it
+    const host = untrack(
+      () =>
+        (triggerElement ?? anchorElement)?.closest('dialog[open]') ??
+        document.body,
+    )
+    host.appendChild(node)
     untrack(() => calculatePosition(node as HTMLDivElement))
     return () => node.remove()
   }
@@ -132,6 +138,8 @@
     if (!open || !closeOnEscape) return
     if (event.key !== 'Escape') return
 
+    // keeps a surrounding modal dialog from closing along with the dropdown
+    event.preventDefault()
     requestClose()
   }
 

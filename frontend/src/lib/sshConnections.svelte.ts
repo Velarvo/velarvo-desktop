@@ -50,10 +50,13 @@ const upsertConnection = (connection: SSHConnection): void => {
     : [connection, ...sshState.connections]
 }
 
-const addKey = (key: SSHKey): void => {
-  sshState.keys = [...sshState.keys, key].sort((a, b) =>
+const sortKeys = (keys: SSHKey[]): SSHKey[] =>
+  keys.sort((a, b) =>
     a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
   )
+
+const addKey = (key: SSHKey): void => {
+  sshState.keys = sortKeys([...sshState.keys, key])
 }
 
 const loadWorkspace = async (workspaceId: string | null): Promise<void> => {
@@ -105,6 +108,33 @@ export const importSSHKey = async (
   const key = await SSH.ImportKey(requireWorkspace(), input)
   addKey(key)
   return key
+}
+
+export const renameSSHKey = async (
+  id: string,
+  label: string,
+): Promise<SSHKey> => {
+  const key = await SSH.RenameKey(id, label)
+  sshState.keys = sortKeys(sshState.keys.map((k) => (k.id === id ? key : k)))
+  sshState.connections = sshState.connections.map((c) =>
+    c.keyId === id ? { ...c, keyLabel: key.label } : c,
+  )
+  return key
+}
+
+export const deleteSSHKey = async (id: string): Promise<void> => {
+  await SSH.DeleteKey(id)
+  sshState.keys = sshState.keys.filter((k) => k.id !== id)
+  sshState.connections = sshState.connections.map((c) =>
+    c.keyId === id
+      ? {
+          ...c,
+          keyId: undefined,
+          keyLabel: undefined,
+          keyFingerprint: undefined,
+        }
+      : c,
+  )
 }
 
 export const createSSHConnection = async (

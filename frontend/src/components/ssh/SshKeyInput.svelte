@@ -368,16 +368,8 @@
           >
             <ClipboardPaste class="h-4 w-4" />
           </span>
-          <span class="flex min-w-0 flex-col">
-            <span class="truncate font-semibold text-white">
-              {t('ssh.importPastedKey', 'Import pasted private key')}
-            </span>
-            <span class="truncate text-xs text-muted-foreground">
-              {t(
-                'ssh.importKeyHint',
-                'Private key will be encrypted in the vault.',
-              )}
-            </span>
+          <span class="min-w-0 truncate font-semibold text-white">
+            {t('ssh.importPastedKey', 'Import pasted private key')}
           </span>
         </li>
       {:else if showPublicWarning}
@@ -515,18 +507,10 @@
         >
           <Plus class="h-4 w-4" />
         </span>
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate font-semibold text-white">
-            {createLabel
-              ? `${t('ssh.createKeyNamed', 'Create key')} "${createLabel}"`
-              : t('ssh.createNewKey', 'Create new key')}
-          </span>
-          <span class="truncate text-xs text-muted-foreground">
-            {t(
-              'ssh.createKeyHint',
-              'Generate an Ed25519, RSA or ECDSA key pair',
-            )}
-          </span>
+        <span class="min-w-0 flex-1 truncate font-semibold text-white">
+          {createLabel
+            ? `${t('ssh.createKeyNamed', 'Create key')} "${createLabel}"`
+            : t('ssh.createNewKey', 'Create new key')}
         </span>
       </div>
     {/if}

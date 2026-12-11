@@ -1,11 +1,24 @@
 import { Circle, CircleCheck, CircleDot } from '@lucide/svelte'
-import { isSSHConnected, SSHKeyType, type SSHConnection } from '@/types/ssh'
+import {
+  isSSHConnected,
+  SSH_KEY_SCOPES,
+  SSHKeyScope,
+  SSHKeyType,
+  type SSHConnection,
+  type SSHKey,
+} from '@/types/ssh'
 
 const SSH_KEY_ALGORITHM_LABEL: Record<SSHKeyType, string> = {
   [SSHKeyType.Ed25519]: 'ssh-ed25519',
   [SSHKeyType.RSA4096]: 'ssh-rsa',
   [SSHKeyType.ECDSA384]: 'ecdsa-384',
 }
+
+export const SSH_KEY_TYPE_OPTIONS: { value: SSHKeyType; label: string }[] = [
+  { value: SSHKeyType.Ed25519, label: 'Ed25519' },
+  { value: SSHKeyType.RSA4096, label: 'RSA 4096' },
+  { value: SSHKeyType.ECDSA384, label: 'ECDSA P-384' },
+]
 
 const PRIVATE_KEY_HEADER = /^-----BEGIN (OPENSSH|RSA|EC|DSA) PRIVATE KEY-----/i
 
@@ -14,6 +27,26 @@ export const isPrivateKeyText = (text: string): boolean =>
 
 export const sshKeyAlgorithmLabel = (keyType: string): string =>
   SSH_KEY_ALGORITHM_LABEL[keyType as SSHKeyType] ?? keyType
+
+export const SSH_KEY_SCOPE_LABEL: Record<SSHKeyScope, string> = {
+  [SSHKeyScope.Workspace]: 'keys.scopeWorkspace',
+  [SSHKeyScope.Project]: 'keys.scopeProject',
+  [SSHKeyScope.Global]: 'keys.scopeGlobal',
+}
+
+// the backend keeps every key in a single workspace until sharing lands
+export const sshKeyScope = (_key: SSHKey): SSHKeyScope => SSHKeyScope.Workspace
+
+export interface SSHKeyGroup {
+  scope: SSHKeyScope
+  keys: SSHKey[]
+}
+
+export const groupSSHKeysByScope = (keys: SSHKey[]): SSHKeyGroup[] =>
+  SSH_KEY_SCOPES.map((scope) => ({
+    scope,
+    keys: keys.filter((key) => sshKeyScope(key) === scope),
+  })).filter((group) => group.keys.length > 0)
 
 type IconComponent = typeof Circle
 

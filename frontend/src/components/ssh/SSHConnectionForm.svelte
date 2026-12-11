@@ -1,18 +1,18 @@
 <script lang="ts">
   import { tooltip } from '@/components/ui/tooltip'
   import { onDestroy, onMount, tick } from 'svelte'
-  import { Check, Copy, Info, Plus, X } from '@lucide/svelte'
+  import { Check, Copy, Plus, X } from '@lucide/svelte'
   import Alert from '@/components/ui/Alert.svelte'
   import Button from '@/components/ui/Button.svelte'
   import Field from '@/components/ui/Field.svelte'
   import FormSection from '@/components/ui/FormSection.svelte'
   import IconButton from '@/components/ui/IconButton.svelte'
   import Input from '@/components/ui/Input.svelte'
-  import Select, { type SelectOption } from '@/components/ui/Select.svelte'
+  import Select from '@/components/ui/Select.svelte'
   import SshKeyInput from '@/components/ssh/SshKeyInput.svelte'
   import { copyText } from '@/lib/clipboard'
   import { describeError } from '@/lib/errors'
-  import { isPrivateKeyText } from '@/lib/sshPresentation'
+  import { isPrivateKeyText, SSH_KEY_TYPE_OPTIONS } from '@/lib/sshPresentation'
   import { t } from '@/lib/i18n.svelte'
   import { TransientFlag } from '@/lib/transient.svelte'
   import {
@@ -79,12 +79,6 @@
   const justSaved = new TransientFlag(2500)
   let busy = $state(false)
   let errorMessage = $state('')
-
-  const keyTypeOptions = [
-    { value: SSHKeyType.Ed25519, label: 'Ed25519' },
-    { value: SSHKeyType.RSA4096, label: 'RSA 4096' },
-    { value: SSHKeyType.ECDSA384, label: 'ECDSA P-384' },
-  ] satisfies SelectOption[]
 
   let hydratedFor: string | null | undefined = undefined
 
@@ -545,20 +539,6 @@
                     </Button>
                   </div>
                 {/if}
-
-                {#if lastCreatedKey}
-                  <p
-                    class="flex items-start gap-2 bg-primary/5 px-3 py-2 text-primary/90"
-                  >
-                    <Info class="mt-px h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {t(
-                        'ssh.authorizedKeysHint',
-                        'Add the public key to ~/.ssh/authorized_keys on the server.',
-                      )}
-                    </span>
-                  </p>
-                {/if}
               </dl>
             {/if}
 
@@ -583,7 +563,10 @@
                 {#if showKeyCreatePanel}
                   <Field label={t('ssh.keyType', 'Type')}>
                     <div class="max-w-44">
-                      <Select bind:value={keyType} options={keyTypeOptions} />
+                      <Select
+                        bind:value={keyType}
+                        options={SSH_KEY_TYPE_OPTIONS}
+                      />
                     </div>
                   </Field>
                 {/if}

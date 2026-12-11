@@ -10,6 +10,7 @@
     Database,
     FolderTree,
     Globe,
+    KeyRound,
     Plus,
     Search,
     Terminal,
@@ -25,6 +26,7 @@
     EditorTabKind,
     openContentTab,
     openSFTPForConnection,
+    openSSHKeyManager,
     editor,
   } from '@/lib/editorLayout.svelte'
   import type { SSHConnection } from '@/types/ssh'
@@ -257,6 +259,12 @@
     goToDashboard()
   }
 
+  const handleOpenSSHKeys = () => {
+    activeMode = 'ssh'
+    openSSHKeyManager(t('keys.title'))
+    goToDashboard()
+  }
+
   let clickTimer: ReturnType<typeof setTimeout> | null = null
   const CLICK_DELAY = 220
 
@@ -413,7 +421,9 @@
   </nav>
 
   {#snippet panelBody()}
-    <div class="border-b border-border px-4 py-4">
+    <div
+      class="flex h-panel-header shrink-0 flex-col justify-center border-b border-border px-4"
+    >
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <p
@@ -573,6 +583,24 @@
         </div>
       {/if}
     </div>
+
+    {#if activeMode === 'ssh'}
+      <div class="shrink-0 border-t border-border p-2">
+        <button
+          type="button"
+          class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-fill hover:text-white"
+          onclick={handleOpenSSHKeys}
+        >
+          <KeyRound size={15} strokeWidth={2.1} class="shrink-0" />
+          <span class="min-w-0 flex-1 truncate font-medium">
+            {t('keys.title')}
+          </span>
+          <span class="font-mono text-xs tabular-nums">
+            {sshState.keys.length}
+          </span>
+        </button>
+      </div>
+    {/if}
   {/snippet}
 
   {#if !collapsed}

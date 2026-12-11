@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { AlertTriangle } from '@lucide/svelte'
   import Button from '@/components/ui/Button.svelte'
   import Modal from '@/components/ui/Modal.svelte'
   import { t } from '@/lib/i18n.svelte'
@@ -40,14 +39,7 @@
   })
 </script>
 
-<Modal {open} {title} size="sm" onClose={() => onClose?.()}>
-  {#snippet icon()}
-    <AlertTriangle
-      class="h-4 w-4 {destructive ? 'text-destructive' : 'text-primary'}"
-      aria-hidden="true"
-    />
-  {/snippet}
-
+<Modal {open} {title} size="sm" alert onClose={() => onClose?.()}>
   {#if message}
     <p class="text-sm leading-relaxed text-muted-foreground">{message}</p>
   {/if}

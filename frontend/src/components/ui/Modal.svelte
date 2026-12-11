@@ -17,6 +17,7 @@
     dismissible?: boolean
     onsubmit?: () => void
     flush?: boolean
+    alert?: boolean
     onClose: () => void
     icon?: Snippet
     children: Snippet
@@ -31,6 +32,7 @@
     dismissible = true,
     onsubmit,
     flush = false,
+    alert = false,
     onClose,
     icon,
     children,
@@ -45,6 +47,10 @@
   }
 
   const id = $props.id()
+  let describedBy = $derived.by(() => {
+    if (description) return `${id}-description`
+    return alert ? `${id}-body` : undefined
+  })
   let dialog = $state<HTMLDialogElement>()
 
   const close = () => {
@@ -87,8 +93,9 @@
 <dialog
   bind:this={dialog}
   {@attach closeOnBackdrop}
+  role={alert ? 'alertdialog' : undefined}
   aria-labelledby="{id}-title"
-  aria-describedby={description ? `${id}-description` : undefined}
+  aria-describedby={describedBy}
   oncancel={(event) => {
     event.preventDefault()
     close()
@@ -142,7 +149,10 @@
 </dialog>
 
 {#snippet body()}
-  <div class="min-h-0 flex-1 overflow-y-auto {flush ? '' : 'px-5 py-5'}">
+  <div
+    id="{id}-body"
+    class="min-h-0 flex-1 overflow-y-auto {flush ? '' : 'px-5 py-5'}"
+  >
     {@render children()}
   </div>
   {#if footer}

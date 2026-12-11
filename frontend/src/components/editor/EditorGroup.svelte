@@ -13,6 +13,7 @@
   import SSHTerminal from '@/components/ssh/SSHTerminal.svelte'
   import SessionLauncher from '@/components/ssh/SessionLauncher.svelte'
   import SFTPBrowser from '@/components/sftp/SFTPBrowser.svelte'
+  import SSHKeyManager from '@/components/ssh/SSHKeyManager.svelte'
   import { t } from '@/lib/i18n.svelte'
   import { prefersReducedMotion } from 'svelte/motion'
   import { MOTION, motion } from '@/lib/motion'
@@ -177,6 +178,9 @@
     clearDragImage()
   }
 
+  const tabTooltip = (title: string, kind: string) =>
+    title === kind ? title : `${title} · ${kind}`
+
   let dragLabel = $derived(
     editor.draggingConnection?.name ?? editor.draggingTab?.title ?? '',
   )
@@ -313,7 +317,7 @@
   onpointerdowncapture={() => setActiveGroup(group.id)}
 >
   <div
-    class="flex h-9 min-w-0 shrink-0 items-stretch border-b border-border bg-surface-base {isActiveGroup
+    class="flex h-tab-bar min-w-0 shrink-0 items-stretch border-b border-border bg-surface-base {isActiveGroup
       ? ''
       : 'opacity-90'}"
   >
@@ -387,7 +391,7 @@
             ondragstart={(event) => onTabDragStart(event, tab)}
             ondragend={onTabDragEnd}
             {@attach tooltip({
-              content: `${tab.title} · ${t(...TAB_KIND_LABEL[tab.kind])}`,
+              content: tabTooltip(tab.title, t(...TAB_KIND_LABEL[tab.kind])),
               placement: 'bottom',
             })}
           >
@@ -507,6 +511,8 @@
             <SSHTerminal paneId={tab.id} connectionId={tab.data.connectionId} />
           {:else if tab.kind === EditorTabKind.SFTP}
             <SFTPBrowser connectionId={tab.data.connectionId} />
+          {:else if tab.kind === EditorTabKind.SSHKeys}
+            <SSHKeyManager />
           {:else}
             <SessionLauncher tabId={tab.id} />
           {/if}

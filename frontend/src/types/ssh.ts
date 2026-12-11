@@ -6,6 +6,18 @@ export enum SSHKeyType {
   ECDSA384 = 'ecdsa384',
 }
 
+export enum SSHKeyScope {
+  Workspace = 'workspace',
+  Project = 'project',
+  Global = 'global',
+}
+
+export const SSH_KEY_SCOPES: readonly SSHKeyScope[] = [
+  SSHKeyScope.Workspace,
+  SSHKeyScope.Project,
+  SSHKeyScope.Global,
+]
+
 export enum SSHTerminalStatus {
   Connecting = 'connecting',
   Open = 'open',

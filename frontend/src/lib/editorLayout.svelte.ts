@@ -6,6 +6,7 @@ export enum EditorTabKind {
   SSHConnectionForm = 'ssh-form',
   SSHTerminal = 'ssh-terminal',
   SFTP = 'sftp',
+  SSHKeys = 'ssh-keys',
 }
 
 export enum EditorResourceKind {
@@ -17,6 +18,7 @@ interface EditorTabDataByKind {
   [EditorTabKind.SSHConnectionForm]: { connectionId?: string }
   [EditorTabKind.SSHTerminal]: { connectionId: string }
   [EditorTabKind.SFTP]: { connectionId: string }
+  [EditorTabKind.SSHKeys]: Record<string, never>
 }
 
 type EditorTabContentByKind<K extends EditorTabKind> = {
@@ -39,6 +41,7 @@ const materializeTab = (id: string, content: EditorTabContent): EditorTab => {
     case EditorTabKind.SSHConnectionForm:
     case EditorTabKind.SSHTerminal:
     case EditorTabKind.SFTP:
+    case EditorTabKind.SSHKeys:
       return { id, ...content }
     default: {
       const unhandled: never = content
@@ -612,4 +615,17 @@ export const openSFTPForConnection = (
   }
 
   splitGroupWithTab(activeGroup.id, 'right', content)
+}
+
+export const openSSHKeyManager = (title: string): void => {
+  for (const group of allGroups(editor.layout.root)) {
+    const existing = group.tabs.find(
+      (tab) => tab.kind === EditorTabKind.SSHKeys,
+    )
+    if (existing) {
+      activateTab(group.id, existing.id)
+      return
+    }
+  }
+  openContentTab({ title, kind: EditorTabKind.SSHKeys, data: {} })
 }

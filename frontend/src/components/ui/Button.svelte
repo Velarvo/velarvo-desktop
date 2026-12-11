@@ -41,7 +41,7 @@
     ghost:
       'font-medium text-muted-foreground hover:bg-fill-hover hover:text-white',
     destructive:
-      'border border-destructive/45 bg-destructive/15 font-semibold text-red-200 hover:bg-destructive/25',
+      'bg-destructive font-semibold text-destructive-foreground hover:bg-destructive/90',
   }
 
   const sizes: Record<ButtonSize, string> = {
