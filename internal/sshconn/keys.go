@@ -21,11 +21,12 @@ import (
 )
 
 var (
-	ErrKeyNotFound  = apperr.New("SSH_KEY_NOT_FOUND", "ssh key not found")
-	ErrInvalidKey   = apperr.New("SSH_INVALID_KEY", "invalid ssh private key")
-	ErrPublicKey    = apperr.New("SSH_INVALID_KEY", "this is a public key; paste the private key")
-	ErrKeyType      = apperr.New("SSH_INVALID_KEY", "unsupported ssh key type")
-	ErrDuplicateKey = apperr.New("SSH_DUPLICATE_KEY", "this key is already in the workspace")
+	ErrKeyNotFound     = apperr.New("SSH_KEY_NOT_FOUND", "ssh key not found")
+	ErrInvalidKey      = apperr.New("SSH_INVALID_KEY", "invalid ssh private key")
+	ErrPublicKey       = apperr.New("SSH_INVALID_KEY", "this is a public key; paste the private key")
+	ErrKeyType         = apperr.New("SSH_INVALID_KEY", "unsupported ssh key type")
+	ErrDuplicateKey    = apperr.New("SSH_DUPLICATE_KEY", "this key is already in the workspace")
+	ErrKeyNameRequired = apperr.New("SSH_KEY_NAME_REQUIRED", "ssh key name is required")
 )
 
 const (
@@ -97,14 +98,60 @@ func (s *Service) ListKeys(ctx context.Context, workspaceID string) ([]Key, erro
 
 	keys := []Key{}
 	for rows.Next() {
-		var k Key
-		if err := rows.Scan(&k.ID, &k.WorkspaceID, &k.Label, &k.KeyType, &k.PublicKey,
-			&k.FingerprintSHA256, &k.HasPassphrase, &k.LastUsedAt, &k.CreatedAt); err != nil {
+		k, err := scanKey(rows)
+		if err != nil {
 			return nil, err
 		}
 		keys = append(keys, k)
 	}
 	return keys, rows.Err()
+}
+
+func (s *Service) RenameKey(ctx context.Context, id, label string) (Key, error) {
+	if err := s.vault.Unlocked(); err != nil {
+		return Key{}, err
+	}
+	label = strings.TrimSpace(label)
+	if label == "" {
+		return Key{}, ErrKeyNameRequired
+	}
+
+	result, err := s.db.ExecContext(ctx, `UPDATE ssh_keys SET label = ? WHERE id = ?`, label, id)
+	if err != nil {
+		return Key{}, fmt.Errorf("rename ssh key: %w", err)
+	}
+	if err := db.Affected(result, ErrKeyNotFound); err != nil {
+		return Key{}, err
+	}
+
+	k, err := scanKey(s.db.QueryRowContext(ctx, `
+		SELECT id, workspace_id, label, key_type, public_key, fingerprint, has_passphrase,
+		       COALESCE(last_used_at, 0), created_at
+		FROM ssh_keys
+		WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Key{}, ErrKeyNotFound
+	}
+	return k, err
+}
+
+func (s *Service) DeleteKey(ctx context.Context, id string) error {
+	if err := s.vault.Unlocked(); err != nil {
+		return err
+	}
+
+	result, err := s.db.ExecContext(ctx, `DELETE FROM ssh_keys WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("delete ssh key: %w", err)
+	}
+	return db.Affected(result, ErrKeyNotFound)
+}
+
+func scanKey(scanner interface{ Scan(...any) error }) (Key, error) {
+	var k Key
+	err := scanner.Scan(&k.ID, &k.WorkspaceID, &k.Label, &k.KeyType, &k.PublicKey,
+		&k.FingerprintSHA256, &k.HasPassphrase, &k.LastUsedAt, &k.CreatedAt)
+	return k, err
 }
 
 func (s *Service) GenerateKey(ctx context.Context, workspaceID string, input NewKey) (Key, error) {

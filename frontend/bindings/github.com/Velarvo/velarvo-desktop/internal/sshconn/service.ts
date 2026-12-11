@@ -21,6 +21,10 @@ export function Delete(id: string): $CancellablePromise<void> {
     return $Call.ByID(3733887979, id);
 }
 
+export function DeleteKey(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3228998354, id);
+}
+
 export function Disconnect(id: string): $CancellablePromise<void> {
     return $Call.ByID(2617568682, id);
 }
@@ -39,6 +43,10 @@ export function List(workspaceID: string): $CancellablePromise<$models.Connectio
 
 export function ListKeys(workspaceID: string): $CancellablePromise<$models.Key[] | null> {
     return $Call.ByID(2421157660, workspaceID);
+}
+
+export function RenameKey(id: string, label: string): $CancellablePromise<$models.Key> {
+    return $Call.ByID(1026657305, id, label);
 }
 
 export function Update(id: string, input: $models.ConnectionInput): $CancellablePromise<$models.Connection> {
