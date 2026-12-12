@@ -63,6 +63,7 @@
     "PROJECT_NOT_FOUND": "Projekt nebyl nalezen",
     "SETTINGS_UNSUPPORTED_VALUE": "Tato hodnota nastavení není podporována.",
     "SSH_CONNECT_FAILED": "Nepodařilo se připojit k hostiteli. Zkontroluj adresu a přihlašovací údaje.",
+    "SSH_CONNECTION_CHANGED": "Připojení se mezitím změnilo. Připoj se znovu.",
     "SSH_DUPLICATE_KEY": "Tento klíč už ve workspace je.",
     "SSH_INVALID_INPUT": "Vyplň prosím povinná pole připojení.",
     "SSH_INVALID_KEY": "SSH klíč se nepodařilo načíst. Zkontroluj klíč a jeho passphrase.",

@@ -23,6 +23,7 @@ var (
 	ErrNoAuthMethod      = apperr.New("SSH_NO_AUTH_METHOD", "connection needs a password or a key")
 	ErrConnectFailed     = apperr.New("SSH_CONNECT_FAILED", "ssh connection failed")
 	ErrNotConnected      = apperr.New("SSH_NOT_CONNECTED", "ssh connection is not connected")
+	ErrConnectionChanged = apperr.New("SSH_CONNECTION_CHANGED", "ssh connection was changed while connecting")
 )
 
 const defaultPort = 22
@@ -186,6 +187,10 @@ func (s *Service) Update(ctx context.Context, id string, input ConnectionInput) 
 	if err := db.Affected(result, ErrNotFound); err != nil {
 		return Connection{}, err
 	}
+	// a live client would keep sending commands to the prev server
+	if !current.pointsTo(f.Host, f.Port, f.Username) {
+		s.clients.close(id)
+	}
 	return s.get(ctx, id)
 }
 
@@ -213,6 +218,15 @@ func (s *Service) Connect(ctx context.Context, id string) (Connection, error) {
 	}
 	client, err := s.clients.dial(id, r.Host, r.Port, r.Username, auth)
 	if err != nil {
+		return Connection{}, err
+	}
+	// an edit made while dialing found no client to close
+	latest, err := s.get(ctx, id)
+	if err == nil && !latest.pointsTo(r.Host, r.Port, r.Username) {
+		err = ErrConnectionChanged
+	}
+	if err != nil {
+		s.clients.close(id)
 		return Connection{}, err
 	}
 
@@ -318,7 +332,8 @@ func (s *Service) saveOS(ctx context.Context, r row, os string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE ssh_connections SET data = ? WHERE id = ?`, data, r.ID)
+	// skips the write when the conn was edited since it was read
+	_, err = s.db.ExecContext(ctx, `UPDATE ssh_connections SET data = ? WHERE id = ? AND data = ?`, data, r.ID, r.data)
 	return err
 }
 
@@ -353,6 +368,10 @@ func (s *Service) scan(scanner interface{ Scan(...any) error }) (row, error) {
 	r.HasPassword = r.password != nil
 	r.Connected = s.clients.connected(r.ID)
 	return r, nil
+}
+
+func (c Connection) pointsTo(host string, port int, username string) bool {
+	return c.Host == host && c.Port == port && c.Username == username
 }
 
 func nullable(id string) any {
