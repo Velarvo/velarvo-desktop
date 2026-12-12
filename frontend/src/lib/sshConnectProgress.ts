@@ -11,6 +11,9 @@ export interface PhaseTracker {
   fail(): void
 }
 
+// a second connect for the same id would close the first ones client
+const connecting = new Map<string, Promise<void>>()
+
 export const createPhaseTracker = (
   publishTo: (value: SSHConnectProgress) => void,
 ): PhaseTracker => {
@@ -46,9 +49,14 @@ export const createPhaseTracker = (
   }
 }
 
-export const ensureSSHConnected = async (
-  connectionId: string,
-): Promise<void> => {
-  if (sshState.connectedIds.has(connectionId)) return
-  await connectSSH(connectionId)
+export const ensureSSHConnected = (connectionId: string): Promise<void> => {
+  const running = connecting.get(connectionId)
+  if (running) return running
+  if (sshState.connectedIds.has(connectionId)) return Promise.resolve()
+
+  const attempt = connectSSH(connectionId).finally(() =>
+    connecting.delete(connectionId),
+  )
+  connecting.set(connectionId, attempt)
+  return attempt
 }

@@ -29,6 +29,10 @@ export interface ConnectionInput {
     "keyId": string;
 }
 
+export interface ConnectionLost {
+    "connectionId": string;
+}
+
 export interface ImportedKey {
     "label": string;
     "privateKey": string;

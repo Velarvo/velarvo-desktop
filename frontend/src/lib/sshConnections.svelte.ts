@@ -1,5 +1,7 @@
 import { untrack } from 'svelte'
+import { Events } from '@wailsio/runtime'
 import { Service as SSH } from '@bindings/sshconn'
+import { SshConnectionLost } from '@events'
 import { describeError } from '@/lib/errors'
 import { t } from '@/lib/i18n.svelte'
 import { logger } from '@/lib/logger'
@@ -158,6 +160,13 @@ export const updateSSHConnection = async (
 export const connectSSH = async (id: string): Promise<void> => {
   upsertConnection(await SSH.Connect(id))
 }
+
+// marks the conn as disconnected when the server conn drops
+Events.On(SshConnectionLost, ({ data }) => {
+  sshState.connections = sshState.connections.map((c) =>
+    c.id === data.connectionId ? { ...c, connected: false } : c,
+  )
+})
 
 export const selectSSHConnection = (id: string | null): void => {
   sshState.selectedId = id

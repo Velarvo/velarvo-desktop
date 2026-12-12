@@ -13,6 +13,7 @@ export {
 export type {
     Connection,
     ConnectionInput,
+    ConnectionLost,
     ImportedKey,
     Key,
     NewKey,

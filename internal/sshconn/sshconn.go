@@ -216,7 +216,7 @@ func (s *Service) Connect(ctx context.Context, id string) (Connection, error) {
 	if err != nil {
 		return Connection{}, err
 	}
-	client, err := s.clients.dial(id, r.Host, r.Port, r.Username, auth)
+	client, err := s.clients.dial(ctx, id, r.Host, r.Port, r.Username, auth)
 	if err != nil {
 		return Connection{}, err
 	}

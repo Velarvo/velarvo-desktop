@@ -146,6 +146,13 @@
   let connection = $derived(
     sshState.connections.find((item) => item.id === connectionId) ?? null,
   )
+
+  $effect(() => {
+    if (!ready || !connection || connection.connected) return
+    connectError = t('sftp.connectionLost')
+    status = SSHTerminalStatus.Error
+  })
+
   const sourceConnectionId = $derived(connectionId)
   const remoteSource = $derived(createSFTPDataSource(sourceConnectionId))
   const columns = getFileSystemExplorerColumns()

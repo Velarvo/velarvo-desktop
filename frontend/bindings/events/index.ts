@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const SftpTransferProgress = "sftp:transfer:progress";
 
 /**
+ * Name of the custom event "ssh:connection:lost".
+ */
+export const SshConnectionLost = "ssh:connection:lost";
+
+/**
  * Name of the custom event "ssh:terminal:data".
  */
 export const SshTerminalData = "ssh:terminal:data";

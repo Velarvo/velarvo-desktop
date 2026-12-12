@@ -13,6 +13,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "sftp:transfer:progress": sshconn$0.TransferProgress;
+            "ssh:connection:lost": sshconn$0.ConnectionLost;
             "ssh:terminal:data": sshconn$0.TerminalData;
             "ssh:terminal:exit": sshconn$0.TerminalExit;
         }

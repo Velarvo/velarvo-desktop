@@ -425,6 +425,7 @@
   "sftp": {
     "active": "active",
     "clearFinished": "Clear finished",
+    "connectionLost": "The connection to the server was lost.",
     "copyFailed": "Could not copy the path",
     "copyPath": "Copy path",
     "copySuffix": "copy",

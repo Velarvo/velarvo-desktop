@@ -425,6 +425,7 @@
   "sftp": {
     "active": "aktivní",
     "clearFinished": "Vymazat dokončené",
+    "connectionLost": "Spojení se serverem se přerušilo.",
     "copyFailed": "Cestu se nepodařilo zkopírovat",
     "copyPath": "Kopírovat cestu",
     "copySuffix": "kopie",
