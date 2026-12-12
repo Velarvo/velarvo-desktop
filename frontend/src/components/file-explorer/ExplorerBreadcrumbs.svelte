@@ -51,7 +51,7 @@
 </script>
 
 <div
-  class="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1 text-xs text-muted-foreground"
+  class="relative z-10 flex shrink-0 items-center gap-1 border-b border-border px-2 py-1 text-xs text-muted-foreground"
 >
   <div class="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
     <div class="flex items-center gap-0.5 whitespace-nowrap">
