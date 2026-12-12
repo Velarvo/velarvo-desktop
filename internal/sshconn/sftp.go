@@ -1,6 +1,7 @@
 package sshconn
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -21,6 +22,9 @@ const (
 	EventTransferProgress = "sftp:transfer:progress"
 
 	progressInterval = 120 * time.Millisecond
+
+	// enough for the clients default of 64 parallel reads of 32 KiB
+	remoteReadBuffer = 2 << 20
 )
 
 type TransferProgress struct {
@@ -182,7 +186,7 @@ func (s *SFTP) Copy(ctx context.Context, connectionID, from, to string) error {
 	}
 	defer func() { _ = dst.Close() }()
 
-	if err := copyFile(ctx, dst, src, "", info.Size()); err != nil {
+	if err := copyToRemote(ctx, dst, bufio.NewReaderSize(src, remoteReadBuffer), "", info.Size()); err != nil {
 		_ = client.Remove(to)
 		return err
 	}
@@ -225,7 +229,7 @@ func (s *SFTP) Download(ctx context.Context, connectionID, remotePath, localPath
 	}
 	defer func() { _ = dst.Close() }()
 
-	if err := copyFile(ctx, dst, src, transferID, info.Size()); err != nil {
+	if err := copyToLocal(ctx, dst, src, transferID, info.Size()); err != nil {
 		_ = dst.Close()
 		_ = os.Remove(localPath)
 		return err
@@ -262,7 +266,7 @@ func (s *SFTP) Upload(ctx context.Context, connectionID, localPath, remotePath, 
 	}
 	defer func() { _ = dst.Close() }()
 
-	if err := copyFile(ctx, dst, src, transferID, info.Size()); err != nil {
+	if err := copyToRemote(ctx, dst, src, transferID, info.Size()); err != nil {
 		_ = dst.Close()
 		_ = client.Remove(remotePath)
 		return err
@@ -286,22 +290,49 @@ func openFile(client *sftp.Client, remotePath string) (*sftp.File, os.FileInfo, 
 	return file, info, nil
 }
 
-func copyFile(ctx context.Context, dst io.Writer, src io.Reader, transferID string, total int64) error {
-	w := &progressWriter{ctx: ctx, w: dst, id: transferID, total: total}
-	if _, err := io.Copy(w, src); err != nil {
+func copyToLocal(ctx context.Context, dst io.Writer, src *sftp.File, transferID string, total int64) error {
+	p := &progress{ctx: ctx, id: transferID, total: total}
+	if _, err := io.Copy(&progressWriter{progress: p, w: dst}, src); err != nil {
 		return err
 	}
-	w.report()
+	p.report()
 	return nil
 }
 
-type progressWriter struct {
+func copyToRemote(ctx context.Context, dst *sftp.File, src io.Reader, transferID string, total int64) error {
+	p := &progress{ctx: ctx, id: transferID, total: total}
+	if _, err := dst.ReadFromWithConcurrency(&progressReader{progress: p, r: src}, 0); err != nil {
+		return err
+	}
+	p.report()
+	return nil
+}
+
+type progress struct {
 	ctx      context.Context
-	w        io.Writer
 	id       string
 	done     int64
 	total    int64
 	reported time.Time
+}
+
+func (p *progress) add(n int) {
+	p.done += int64(n)
+	if time.Since(p.reported) >= progressInterval {
+		p.report()
+	}
+}
+
+func (p *progress) report() {
+	p.reported = time.Now()
+	if p.id != "" {
+		emit(EventTransferProgress, TransferProgress{TransferID: p.id, Done: p.done, Total: p.total})
+	}
+}
+
+type progressWriter struct {
+	*progress
+	w io.Writer
 }
 
 func (p *progressWriter) Write(b []byte) (int, error) {
@@ -309,16 +340,20 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 		return 0, err
 	}
 	n, err := p.w.Write(b)
-	p.done += int64(n)
-	if time.Since(p.reported) >= progressInterval {
-		p.report()
-	}
+	p.add(n)
 	return n, err
 }
 
-func (p *progressWriter) report() {
-	p.reported = time.Now()
-	if p.id != "" {
-		emit(EventTransferProgress, TransferProgress{TransferID: p.id, Done: p.done, Total: p.total})
+type progressReader struct {
+	*progress
+	r io.Reader
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	if err := p.ctx.Err(); err != nil {
+		return 0, err
 	}
+	n, err := p.r.Read(b)
+	p.add(n)
+	return n, err
 }
