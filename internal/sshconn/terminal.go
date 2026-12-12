@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/Velarvo/velarvo-desktop/internal/apperr"
 	"github.com/google/uuid"
@@ -22,6 +23,10 @@ var (
 const (
 	EventTerminalData = "ssh:terminal:data"
 	EventTerminalExit = "ssh:terminal:exit"
+
+	// about half a frame, short enough that batching is never visible
+	outputFlushInterval = 8 * time.Millisecond
+	outputMaxBatch      = 64 << 10 // 64 KiB
 )
 
 type TerminalData struct {
@@ -39,8 +44,9 @@ func init() {
 }
 
 type session struct {
-	ssh   *ssh.Session
-	stdin io.WriteCloser
+	ssh    *ssh.Session
+	stdin  io.WriteCloser
+	output *outputWriter
 }
 
 type Terminal struct {
@@ -84,18 +90,20 @@ func (t *Terminal) Open(connectionID string, cols, rows int) (string, error) {
 	}
 
 	id := uuid.NewString()
-	output := outputWriter(id)
+	output := &outputWriter{id: id}
 	sshSession.Stdout, sshSession.Stderr = output, output
 	if err := sshSession.Shell(); err != nil {
 		return fail("start shell", err)
 	}
 
 	t.mu.Lock()
-	t.sessions[id] = &session{ssh: sshSession, stdin: stdin}
+	t.sessions[id] = &session{ssh: sshSession, stdin: stdin, output: output}
 	t.mu.Unlock()
 
 	go func() {
 		_ = sshSession.Wait()
+		// the last output has to reach the fe before the exit event
+		output.finish()
 		t.Close(id)
 		emit(EventTerminalExit, TerminalExit{SessionID: id})
 	}()
@@ -132,8 +140,7 @@ func (t *Terminal) Close(sessionID string) {
 	t.mu.Unlock()
 
 	if s != nil {
-		_ = s.stdin.Close()
-		_ = s.ssh.Close()
+		s.close()
 	}
 }
 
@@ -144,8 +151,7 @@ func (t *Terminal) CloseAll() {
 	t.mu.Unlock()
 
 	for _, s := range sessions {
-		_ = s.stdin.Close()
-		_ = s.ssh.Close()
+		s.close()
 	}
 }
 
@@ -158,13 +164,90 @@ func (t *Terminal) session(id string) (*session, error) {
 	return nil, ErrSessionNotFound
 }
 
-type outputWriter string
+func (s *session) close() {
+	s.output.close()
+	_ = s.stdin.Close()
+	_ = s.ssh.Close()
+}
 
-func (id outputWriter) Write(p []byte) (int, error) {
-	if len(p) > 0 {
-		emit(EventTerminalData, TerminalData{SessionID: string(id), Data: append([]byte(nil), p...)})
+type outputWriter struct {
+	id string
+
+	mu     sync.Mutex // stdout and stderr are copied by separate goroutines
+	buf    []byte
+	timer  *time.Timer
+	closed bool
+}
+
+func (w *outputWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed || len(p) == 0 {
+		return len(p), nil
+	}
+
+	if w.timer == nil {
+		w.send(append([]byte(nil), p...))
+		w.timer = time.AfterFunc(outputFlushInterval, w.tick)
+		return len(p), nil
+	}
+
+	w.buf = append(w.buf, p...)
+	if len(w.buf) >= outputMaxBatch {
+		w.sendBuffered()
 	}
 	return len(p), nil
+}
+
+// keeps batching while output keeps coming and goes idle after one empty interval
+func (w *outputWriter) tick() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return
+	}
+	if len(w.buf) == 0 {
+		w.timer = nil
+		return
+	}
+	w.sendBuffered()
+	w.timer.Reset(outputFlushInterval)
+}
+
+func (w *outputWriter) finish() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.closed {
+		w.sendBuffered()
+	}
+	w.closeLocked()
+}
+
+func (w *outputWriter) close() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.closeLocked()
+}
+
+func (w *outputWriter) closeLocked() {
+	if w.timer != nil {
+		w.timer.Stop()
+		w.timer = nil
+	}
+	w.closed = true
+	w.buf = nil
+}
+
+func (w *outputWriter) sendBuffered() {
+	if len(w.buf) == 0 {
+		return
+	}
+	w.send(w.buf)
+	w.buf = nil
+}
+
+func (w *outputWriter) send(data []byte) {
+	emit(EventTerminalData, TerminalData{SessionID: w.id, Data: data})
 }
 
 func clampSize(cols, rows int) (int, int) {
