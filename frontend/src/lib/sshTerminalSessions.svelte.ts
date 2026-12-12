@@ -1,6 +1,7 @@
 import { untrack } from 'svelte'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import type { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import { Events } from '@wailsio/runtime'
 import { Terminal as GoTerminal } from '@bindings/sshconn'
@@ -29,6 +30,8 @@ export interface TerminalEntry {
   host: HTMLDivElement
   term: Terminal
   fitAddon: FitAddon
+  webgl: WebglAddon | null
+  visible: boolean
   sessionId: string | null
   view: TerminalView
   unlistenData: (() => void) | null
@@ -107,18 +110,34 @@ const buildTerminalTheme = () => ({
   ),
 })
 
-const decode = (b64: string): Uint8Array =>
-  Uint8Array.from(atob(b64), (char) => char.charCodeAt(0))
+// native decoder where the webview has it; older WebKit falls back to atob
+const fromBase64 = (
+  Uint8Array as unknown as { fromBase64?: (value: string) => Uint8Array }
+).fromBase64?.bind(Uint8Array)
+
+const decode = (b64: string): Uint8Array => {
+  if (fromBase64) return fromBase64(b64)
+  const binary = atob(b64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+// TODO: do this replaceable in settings (font, size, letter spacing)
+const TERMINAL_FONT = 'JetBrains Mono'
+const TERMINAL_FONT_SIZE = 13
+const TERMINAL_LETTER_SPACING = 1
+const TERMINAL_LINE_HEIGHT = 1.2
 
 const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
   const host = document.createElement('div')
   host.className = 'h-full w-full'
 
   const term = new Terminal({
-    fontFamily:
-      '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: 13,
-    lineHeight: 1.2,
+    fontFamily: `"${TERMINAL_FONT}", ui-monospace, SFMono-Regular, Menlo, monospace`,
+    fontSize: TERMINAL_FONT_SIZE,
+    letterSpacing: TERMINAL_LETTER_SPACING,
+    lineHeight: TERMINAL_LINE_HEIGHT,
     cursorBlink: true,
     allowProposedApi: true,
     overviewRuler: { width: 6 },
@@ -141,6 +160,8 @@ const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
     host,
     term,
     fitAddon,
+    webgl: null,
+    visible: false,
     sessionId: null,
     view,
     unlistenData: null,
@@ -155,6 +176,81 @@ const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
   })
 
   return entry
+}
+
+// browsers cap live WebGL contexts at around 16; hidden terminals give
+// theirs up first
+const MAX_WEBGL_TERMINALS = 8
+
+// least recently shown first
+const webglEntries: TerminalEntry[] = []
+let webglModule: Promise<{ WebglAddon: typeof WebglAddon }> | null = null
+let webglUnsupported = false
+
+// loaded at startup; xterm measures the font once and WebGL caches its glyphs,
+// so neither picks up a late font; the sample covers latin and latin-ext
+const terminalFontLoad: Promise<unknown> = document.fonts
+  .load(`${TERMINAL_FONT_SIZE}px "${TERMINAL_FONT}"`, 'aě')
+  .catch((error) => logger.warn('Failed to load the terminal font', error))
+
+// disposing the addon puts the terminal back on the DOM renderer
+const releaseWebgl = (entry: TerminalEntry): void => {
+  const index = webglEntries.indexOf(entry)
+  if (index >= 0) webglEntries.splice(index, 1)
+  entry.webgl?.dispose()
+  entry.webgl = null
+}
+
+const evictHiddenWebgl = (): void => {
+  while (webglEntries.length > MAX_WEBGL_TERMINALS) {
+    const hidden = webglEntries.find((entry) => !entry.visible)
+    if (!hidden) return
+    releaseWebgl(hidden)
+  }
+}
+
+const enableWebgl = async (entry: TerminalEntry): Promise<void> => {
+  if (webglUnsupported) return
+  if (entry.webgl) {
+    webglEntries.splice(webglEntries.indexOf(entry), 1)
+    webglEntries.push(entry)
+    return
+  }
+
+  webglModule ??= import('@xterm/addon-webgl')
+  let addon: WebglAddon | undefined
+  try {
+    const [{ WebglAddon }] = await Promise.all([webglModule, terminalFontLoad])
+    if (registry.get(entry.paneId) !== entry || !entry.visible || entry.webgl) {
+      return
+    }
+    addon = new WebglAddon()
+    entry.term.loadAddon(addon)
+  } catch (error) {
+    addon?.dispose()
+    webglUnsupported = true
+    logger.warn('WebGL terminal renderer unavailable, using DOM', error)
+    return
+  }
+
+  addon.onContextLoss(() => {
+    releaseWebgl(entry)
+    // DOM cells are wider than WebGL ones, the old column count would overflow
+    fitTerminal(entry)
+  })
+  entry.webgl = addon
+  webglEntries.push(entry)
+  evictHiddenWebgl()
+  fitTerminal(entry)
+}
+
+export const setTerminalVisible = (
+  entry: TerminalEntry,
+  visible: boolean,
+): void => {
+  entry.visible = visible
+  if (visible) void enableWebgl(entry)
+  else evictHiddenWebgl()
 }
 
 export const acquireTerminal = (
@@ -310,6 +406,7 @@ const disposeTerminal = (paneId: string): void => {
   const { [paneId]: _closed, ...remaining } = terminals.statuses
   terminals.statuses = remaining
   teardownStream(entry)
+  releaseWebgl(entry)
   try {
     entry.term.dispose()
   } catch (error) {

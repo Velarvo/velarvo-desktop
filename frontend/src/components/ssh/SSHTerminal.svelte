@@ -6,6 +6,7 @@
     acquireTerminal,
     fitTerminal,
     reconnectTerminal,
+    setTerminalVisible,
     type TerminalView,
   } from '@/lib/sshTerminalSessions.svelte'
   import { emptyConnectProgress, SSHTerminalStatus } from '@/types/ssh'
@@ -49,12 +50,20 @@
       const resizeObserver = new ResizeObserver(scheduleFit)
       resizeObserver.observe(container)
 
+      // inactive tabs stay mounted with display: none, which never intersects
+      const visibilityObserver = new IntersectionObserver((items) =>
+        setTerminalVisible(entry, items.at(-1)?.isIntersecting ?? false),
+      )
+      visibilityObserver.observe(container)
+
       scheduleFit()
       entry.term.focus()
 
       return () => {
         cancelAnimationFrame(frame)
         resizeObserver.disconnect()
+        visibilityObserver.disconnect()
+        setTerminalVisible(entry, false)
         view = null
         if (entry.host.parentElement === container) {
           container.removeChild(entry.host)
