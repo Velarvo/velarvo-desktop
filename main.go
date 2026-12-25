@@ -68,17 +68,16 @@ func run() error {
 		LogLevel:    slog.LevelWarn,
 
 		Services: []application.Service{
-			application.NewService(vault.NewService(database, keys)),
-			application.NewService(settings.NewService(database)),
-			application.NewService(projects.NewService(database, keys)),
-			application.NewService(workspaces.NewService(database, keys)),
-			application.NewService(sshconn.NewService(database, keys, clients)),
-			application.NewService(sshconn.NewTerminal(clients)),
-			application.NewService(sshconn.NewSFTP(clients)),
-			application.NewService(&files.Service{}),
-			application.NewService(&logger.Frontend{}),
+			newService(vault.NewService(database, keys)),
+			newService(settings.NewService(database)),
+			newService(projects.NewService(database, keys)),
+			newService(workspaces.NewService(database, keys)),
+			newService(sshconn.NewService(database, keys, clients)),
+			newService(sshconn.NewTerminal(clients)),
+			newService(sshconn.NewSFTP(clients)),
+			newService(&files.Service{}),
+			newService(&logger.Frontend{}),
 		},
-		MarshalError: apperr.Marshal,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
@@ -120,6 +119,12 @@ func run() error {
 
 	slog.Info("velarvo started", "dataDir", dataDir)
 	return app.Run()
+}
+
+func newService[T any](instance *T) application.Service {
+	return application.NewServiceWithOptions(instance, application.ServiceOptions{
+		MarshalError: apperr.Marshal,
+	})
 }
 
 func dataDirectory() (string, error) {
