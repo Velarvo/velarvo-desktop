@@ -10,6 +10,10 @@ export {
     Terminal
 };
 
+export {
+    Conflict
+} from "./models.js";
+
 export type {
     Connection,
     ConnectionInput,

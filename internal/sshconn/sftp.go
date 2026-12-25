@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -25,6 +26,8 @@ const (
 
 	// enough for the clients default of 64 parallel reads of 32 KiB
 	remoteReadBuffer = 2 << 20
+
+	maxNameAttempts = 1000
 )
 
 type TransferProgress struct {
@@ -48,6 +51,14 @@ type SFTP struct {
 	mu     sync.Mutex
 	opened map[string]sftpClient
 }
+
+type Conflict string
+
+const (
+	ConflictAsk      Conflict = "ask"
+	ConflictReplace  Conflict = "replace"
+	ConflictKeepBoth Conflict = "keepBoth"
+)
 
 func NewSFTP(clients *Clients) *SFTP {
 	return &SFTP{clients: clients, opened: make(map[string]sftpClient)}
@@ -145,7 +156,6 @@ func (s *SFTP) CreateFile(connectionID, target string) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-
 	file, err := client.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
 	if err != nil {
 		return err
@@ -208,71 +218,112 @@ func (s *SFTP) Preview(connectionID, remotePath string) (files.Preview, error) {
 	return files.BuildPreview(path.Base(remotePath), remotePath, info.Size(), file)
 }
 
-func (s *SFTP) Download(ctx context.Context, connectionID, remotePath, localPath, transferID string) error {
+func (s *SFTP) Download(ctx context.Context, connectionID, remotePath, localPath, transferID string, conflict Conflict) (string, error) {
 	client, err := s.client(connectionID)
 	if err != nil {
-		return err
+		return "", err
 	}
+
+	localPath = filepath.Clean(localPath)
+	exists, err := localExists(localPath)
+	if err != nil {
+		return "", err
+	}
+	if conflict == ConflictAsk && exists {
+		return "", files.ErrTargetExists
+	}
+
 	src, info, err := openFile(client, remotePath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = src.Close() }()
 
-	localPath = filepath.Clean(localPath)
-	if err := os.MkdirAll(filepath.Dir(localPath), 0o750); err != nil {
-		return err
+	target := localPath
+
+	if conflict == ConflictKeepBoth && exists {
+		target, err = freeLocalPath(localPath)
+		if err != nil {
+			return "", err
+		}
 	}
-	dst, err := os.Create(localPath)
+
+	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+		return "", err
+	}
+	dst, err := os.Create(filepath.Clean(target))
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = dst.Close() }()
 
 	if err := copyToLocal(ctx, dst, src, transferID, info.Size()); err != nil {
 		_ = dst.Close()
-		_ = os.Remove(localPath)
-		return err
+		_ = os.Remove(target)
+		return "", err
 	}
-	return dst.Sync()
+	if err := dst.Sync(); err != nil {
+		return "", err
+	}
+	return target, nil
 }
 
-func (s *SFTP) Upload(ctx context.Context, connectionID, localPath, remotePath, transferID string) error {
+func (s *SFTP) Upload(ctx context.Context, connectionID, localPath, remotePath, transferID string, conflict Conflict) (string, error) {
 	client, err := s.client(connectionID)
 	if err != nil {
-		return err
+		return "", err
+	}
+
+	exists, err := remoteExists(client, remotePath)
+	if conflict == ConflictAsk {
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			return "", files.ErrTargetExists
+		}
 	}
 
 	localPath = filepath.Clean(localPath)
 	info, err := os.Stat(localPath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return files.ErrNotAFile
+		return "", files.ErrNotAFile
 	}
 	src, err := os.Open(localPath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = src.Close() }()
 
-	if parent := path.Dir(remotePath); parent != "." && parent != "/" {
+	target := remotePath
+
+	if conflict == ConflictKeepBoth && exists {
+		target, err = freeRemotePath(client, remotePath)
+
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if parent := path.Dir(target); parent != "." && parent != "/" {
 		_ = client.MkdirAll(parent)
 	}
-	dst, err := client.Create(remotePath)
+	dst, err := client.Create(target)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = dst.Close() }()
 
 	if err := copyToRemote(ctx, dst, src, transferID, info.Size()); err != nil {
 		_ = dst.Close()
-		_ = client.Remove(remotePath)
-		return err
+		_ = client.Remove(target)
+		return "", err
 	}
-	_ = client.Chmod(remotePath, info.Mode().Perm())
-	return nil
+	_ = client.Chmod(target, info.Mode().Perm())
+	return target, nil
 }
 
 func openFile(client *sftp.Client, remotePath string) (*sftp.File, os.FileInfo, error) {
@@ -306,6 +357,59 @@ func copyToRemote(ctx context.Context, dst *sftp.File, src io.Reader, transferID
 	}
 	p.report()
 	return nil
+}
+
+func remoteExists(client *sftp.Client, target string) (bool, error) {
+	_, err := client.Lstat(target)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func freeRemotePath(client *sftp.Client, target string) (string, error) {
+	dir, fileName := path.Split(target)
+	return freePath(fileName, func(name string) (string, bool, error) {
+		candid := path.Join(dir, name)
+		exists, err := remoteExists(client, candid)
+		return candid, exists, err
+	})
+}
+
+func localExists(target string) (bool, error) {
+	_, err := os.Lstat(target)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func freeLocalPath(target string) (string, error) {
+	dir, fileName := filepath.Split(target)
+	return freePath(fileName, func(name string) (string, bool, error) {
+		candid := filepath.Join(dir, name)
+		exists, err := localExists(candid)
+		return candid, exists, err
+	})
+}
+
+func freePath(fileName string, check func(name string) (string, bool, error)) (string, error) {
+	ext := path.Ext(fileName)
+	if fileName == ext {
+		ext = ""
+	}
+	stem := strings.TrimSuffix(fileName, ext)
+
+	for i := 1; i <= maxNameAttempts; i++ {
+		candid, exists, err := check(fmt.Sprintf("%s (%d)%s", stem, i, ext))
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return candid, nil
+		}
+	}
+	return "", files.ErrTargetExists
 }
 
 type progress struct {

@@ -69,7 +69,13 @@
     renameRemotePath,
     uploadFile,
     transfersState,
+    type TransferResult,
   } from '@/lib/sftp.svelte'
+  import {
+    transferConflicts,
+    type ConflictChoice,
+    type TransferConflict,
+  } from '@/lib/transferConflicts.svelte'
   import { SFTPHistory } from '@/lib/sftpHistory.svelte'
   import {
     createPhaseTracker,
@@ -82,6 +88,7 @@
     SSHTerminalStatus,
     type SSHConnectProgress,
   } from '@/types/ssh'
+  import { Conflict } from '@bindings/sshconn'
 
   interface Props {
     connectionId: string
@@ -257,31 +264,77 @@
     }
   }
 
+  type Transferred = { node: ExplorerNode; target: string }
+
+  const transferFiles = async (
+    files: ExplorerNode[],
+    destination: Pick<TransferConflict, 'direction' | 'location'>,
+    pathFor: (name: string) => string,
+    transfer: (
+      from: string,
+      to: string,
+      conflict?: Conflict,
+    ) => Promise<TransferResult<string>>,
+  ) => {
+    const transferred: Transferred[] = []
+    let replaced = false
+    let choiceForAll: ConflictChoice | null = null
+
+    for (const [index, node] of files.entries()) {
+      const path = pathFor(node.name)
+      let result = await transfer(node.path, path)
+
+      if (result.status === 'exists') {
+        let choice: ConflictChoice | null = choiceForAll
+        if (!choice) {
+          const decision = await transferConflicts.ask({
+            ...destination,
+            path,
+            remaining: files.length - index - 1,
+          })
+          choice = decision.choice
+          if (decision.applyToAll) choiceForAll = choice
+        }
+        if (choice === 'skip') continue
+        if (choice === Conflict.ConflictReplace) replaced = true
+        result = await transfer(node.path, path, choice)
+      }
+
+      if (result.status === 'done') {
+        transferred.push({ node, target: result.value })
+      }
+    }
+    return { transferred, replaced }
+  }
+
+  const renamedTo = (
+    items: Transferred[],
+    baseName: (path: string) => string,
+  ): ExplorerNode[] =>
+    items.map(({ node, target }) => ({ ...node, name: baseName(target) }))
+
   const upload = async (nodes: ExplorerNode[], directory = '') => {
     const files = filesOf(nodes)
     if (files.length === 0) return
 
     const into = directory || remotePath
-    let undoable = into === remotePath
-    const uploaded: { node: ExplorerNode; target: string }[] = []
-
-    for (const node of files) {
-      const target = remoteJoin(into, node.name)
-      if (remoteNames.has(node.name)) undoable = false
-      if (await uploadFile(connectionId, node.path, target)) {
-        uploaded.push({ node, target })
-      }
-    }
+    const undoable = into === remotePath
+    const { transferred: uploaded, replaced } = await transferFiles(
+      files,
+      { direction: 'upload', location: remoteLabel },
+      (name) => remoteJoin(into, name),
+      (from, to, conflict) => uploadFile(connectionId, from, to, conflict),
+    )
     if (uploaded.length === 0) return
 
     if (into !== remotePath) remoteExplorer?.invalidatePath(into)
     remoteExplorer?.refresh()
 
-    const done = uploaded.map((item) => item.node)
+    const done = renamedTo(uploaded, remoteBaseName)
     const landed = into === remotePath ? '' : ` → ${remoteBaseName(into)}`
     flash(`${t('sftp.uploaded', 'Uploaded')} ${describe(done)}${landed}`)
 
-    if (!undoable) return
+    if (!undoable || replaced) return
     history.push({
       label: `${t('sftp.upload', 'Upload')} ${describe(done)}`,
       undo: async () => {
@@ -292,7 +345,10 @@
       redo: async () => {
         if (!ready) throw new Error(t('sftp.connectionLost'))
         for (const { node, target } of uploaded) {
-          await uploadFile(connectionId, node.path, target)
+          const result = await uploadFile(connectionId, node.path, target)
+          if (result.status === 'exists') {
+            throw new Error(t('errors.FILESYSTEM_TARGET_EXISTS'))
+          }
         }
       },
     })
@@ -303,14 +359,13 @@
     if (files.length === 0) return
 
     const into = directory || localPath
-    const done: ExplorerNode[] = []
-    for (const node of files) {
-      if (
-        await downloadFile(connectionId, node.path, localJoin(into, node.name))
-      ) {
-        done.push(node)
-      }
-    }
+    const { transferred } = await transferFiles(
+      files,
+      { direction: 'download', location: t('sftp.thisMac', 'This computer') },
+      (name) => localJoin(into, name),
+      (from, to, conflict) => downloadFile(connectionId, from, to, conflict),
+    )
+    const done = renamedTo(transferred, localBaseName)
     if (done.length === 0) return
 
     if (into !== localPath) localExplorer?.invalidatePath(into)

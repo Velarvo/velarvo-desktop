@@ -1,12 +1,12 @@
 import { Events, type CancellablePromise } from '@wailsio/runtime'
-import { SFTP } from '@bindings/sshconn'
+import { Conflict, SFTP } from '@bindings/sshconn'
 import { SftpTransferProgress } from '@events'
 import type {
   ExplorerBreadcrumb,
   ExplorerDataSource,
   ExplorerNode,
 } from '@/components/file-explorer/types'
-import { describeError, isCancelled } from '@/lib/errors'
+import { codeOf, describeError, isCancelled } from '@/lib/errors'
 
 export type TransferDirection = 'upload' | 'download'
 export type TransferStatus = 'running' | 'done' | 'failed' | 'cancelled'
@@ -21,6 +21,9 @@ export interface Transfer {
   error?: string
 }
 
+export type TransferResult<T> =
+  { status: 'done'; value: T } | { status: 'exists' } | { status: 'failed' }
+
 class TransfersStore {
   items = $state.raw<Transfer[]>([])
 }
@@ -28,7 +31,7 @@ class TransfersStore {
 export const transfersState = new TransfersStore()
 
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
-const running = new Map<string, CancellablePromise<void>>()
+const running = new Map<string, CancellablePromise<unknown>>()
 
 const patch = (id: string, changes: Partial<Transfer>) => {
   transfersState.items = transfersState.items.map((item) =>
@@ -100,11 +103,11 @@ export const createSFTPDataSource = (
   isHidden: (node) => node.name.startsWith('.'),
 })
 
-const runTransfer = async (
+const runTransfer = async <T>(
   direction: TransferDirection,
   name: string,
-  start: (transferId: string) => CancellablePromise<void>,
-): Promise<boolean> => {
+  start: (transferId: string) => CancellablePromise<T>,
+): Promise<TransferResult<T>> => {
   const id = crypto.randomUUID()
   transfersState.items = [
     ...transfersState.items,
@@ -119,17 +122,23 @@ const runTransfer = async (
   const call = start(id)
   running.set(id, call)
   try {
-    await call
+    const value = await call
     patch(id, { status: 'done' })
-    return true
+    return { status: 'done', value }
   } catch (error) {
+    if (codeOf(error) === 'FILESYSTEM_TARGET_EXISTS') {
+      transfersState.items = transfersState.items.filter(
+        (item) => item.id !== id,
+      )
+      return { status: 'exists' }
+    }
     patch(
       id,
       isCancelled(error)
         ? { status: 'cancelled' }
         : { status: 'failed', error: describeError(error) },
     )
-    return false
+    return { status: 'failed' }
   } finally {
     running.delete(id)
     stopListening()
@@ -140,18 +149,20 @@ export const uploadFile = (
   connectionId: string,
   localPath: string,
   remotePath: string,
+  conflict = Conflict.ConflictAsk,
 ) =>
   runTransfer('upload', remoteBaseName(remotePath), (transferId) =>
-    SFTP.Upload(connectionId, localPath, remotePath, transferId),
+    SFTP.Upload(connectionId, localPath, remotePath, transferId, conflict),
   )
 
 export const downloadFile = (
   connectionId: string,
   remotePath: string,
   localPath: string,
+  conflict = Conflict.ConflictAsk,
 ) =>
   runTransfer('download', remoteBaseName(remotePath), (transferId) =>
-    SFTP.Download(connectionId, remotePath, localPath, transferId),
+    SFTP.Download(connectionId, remotePath, localPath, transferId, conflict),
   )
 
 export const cancelTransfer = (id: string): void => {

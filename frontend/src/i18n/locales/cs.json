@@ -469,7 +469,15 @@
     "deleteManyConfirm": "Opravdu smazat {count} položek ze serveru? Tuhle akci nejde vrátit.",
     "deleteLocalManyConfirm": "Opravdu smazat {count} položek z tohohle počítače? Tuhle akci nejde vrátit.",
     "copyPaths": "Kopírovat cesty",
-    "invalidName": "Název nesmí obsahovat / ani \\"
+    "invalidName": "Název nesmí obsahovat / ani \\",
+    "conflictTitle": "Soubor už existuje",
+    "conflictMessage": "Soubor s tímhle názvem už na serveru je.",
+    "conflictLocalMessage": "Soubor s tímhle názvem už na tomhle počítači je.",
+    "conflictApplyToAll": "Použít i pro další konflikty",
+    "conflictSkip": "Přeskočit",
+    "conflictReplace": "Nahradit",
+    "conflictKeepBoth": "Ponechat oba",
+    "conflictKeepAll": "Ponechat všechny"
   },
   "editor": {
     "kindSession": "Relace",

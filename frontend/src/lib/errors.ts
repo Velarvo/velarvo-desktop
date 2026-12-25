@@ -13,7 +13,7 @@ export const describeError = (error: unknown): string => {
   return t('errors.UNKNOWN')
 }
 
-const codeOf = (error: unknown): string | undefined => {
+export const codeOf = (error: unknown): string | undefined => {
   const cause = error instanceof Error ? error.cause : undefined
   if (cause && typeof cause === 'object' && 'code' in cause) {
     return String(cause.code)

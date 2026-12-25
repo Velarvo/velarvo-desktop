@@ -469,7 +469,15 @@
     "deleteManyConfirm": "Delete {count} items from the server? This cannot be undone.",
     "deleteLocalManyConfirm": "Delete {count} items from this computer? This cannot be undone.",
     "copyPaths": "Copy paths",
-    "invalidName": "The name cannot contain / or \\"
+    "invalidName": "The name cannot contain / or \\",
+    "conflictTitle": "File already exists",
+    "conflictMessage": "A file with this name is already on the server.",
+    "conflictLocalMessage": "A file with this name is already on this computer.",
+    "conflictApplyToAll": "Apply to all remaining conflicts",
+    "conflictSkip": "Skip",
+    "conflictReplace": "Replace",
+    "conflictKeepBoth": "Keep both",
+    "conflictKeepAll": "Keep all"
   },
   "editor": {
     "kindSession": "Session",

@@ -9,6 +9,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as files$0 from "../files/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 export function Copy(connectionID: string, $from: string, to: string): $CancellablePromise<void> {
     return $Call.ByID(2535316957, connectionID, $from, to);
 }
@@ -17,8 +21,8 @@ export function CreateFile(connectionID: string, target: string): $CancellablePr
     return $Call.ByID(2628210898, connectionID, target);
 }
 
-export function Download(connectionID: string, remotePath: string, localPath: string, transferID: string): $CancellablePromise<void> {
-    return $Call.ByID(3392069776, connectionID, remotePath, localPath, transferID);
+export function Download(connectionID: string, remotePath: string, localPath: string, transferID: string, conflict: $models.Conflict): $CancellablePromise<string> {
+    return $Call.ByID(3392069776, connectionID, remotePath, localPath, transferID, conflict);
 }
 
 export function Home(connectionID: string): $CancellablePromise<string> {
@@ -45,6 +49,6 @@ export function Rename(connectionID: string, $from: string, to: string): $Cancel
     return $Call.ByID(147815298, connectionID, $from, to);
 }
 
-export function Upload(connectionID: string, localPath: string, remotePath: string, transferID: string): $CancellablePromise<void> {
-    return $Call.ByID(4175460753, connectionID, localPath, remotePath, transferID);
+export function Upload(connectionID: string, localPath: string, remotePath: string, transferID: string, conflict: $models.Conflict): $CancellablePromise<string> {
+    return $Call.ByID(4175460753, connectionID, localPath, remotePath, transferID, conflict);
 }
