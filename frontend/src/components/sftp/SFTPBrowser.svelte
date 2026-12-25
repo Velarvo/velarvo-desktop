@@ -151,6 +151,9 @@
     if (!ready || !connection || connection.connected) return
     connectError = t('sftp.connectionLost')
     status = SSHTerminalStatus.Error
+    remoteSelection = []
+    // a row removed mid-drag never fires dragend
+    if (dragging?.side === 'remote') endDrag()
   })
 
   const sourceConnectionId = $derived(connectionId)
@@ -287,6 +290,7 @@
         }
       },
       redo: async () => {
+        if (!ready) throw new Error(t('sftp.connectionLost'))
         for (const { node, target } of uploaded) {
           await uploadFile(connectionId, node.path, target)
         }
@@ -404,7 +408,10 @@
 
   const accepts = (side: Side): boolean =>
     Boolean(
-      dragging && dragging.side !== side && filesOf(dragging.nodes).length > 0,
+      ready &&
+      dragging &&
+      dragging.side !== side &&
+      filesOf(dragging.nodes).length > 0,
     )
 
   const acceptsInto = (side: Side): boolean =>
@@ -849,147 +856,148 @@
 <div
   class="@container relative flex h-full min-h-0 w-full flex-col bg-surface-canvas"
 >
-  {#if ready}
-    <header
-      class="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface-base px-3"
+  <header
+    class="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface-base px-3"
+  >
+    <span
+      class="flex shrink-0 items-center gap-2 text-xs font-semibold text-white"
     >
+      <ArrowLeftRight size={14} class="text-primary" />
+      {t('sftp.title', 'File transfer')}
+    </span>
+
+    {#if notice.current}
       <span
-        class="flex shrink-0 items-center gap-2 text-xs font-semibold text-white"
+        class="min-w-0 text-[11px] {notice.current.isError
+          ? 'line-clamp-2 select-text text-red-400'
+          : 'truncate text-primary'}"
+        {@attach tooltip({
+          content: notice.current.text,
+          overflowOnly: true,
+        })}
       >
-        <ArrowLeftRight size={14} class="text-primary" />
-        {t('sftp.title', 'File transfer')}
+        {notice.current.text}
       </span>
+    {/if}
 
-      {#if notice.current}
-        <span
-          class="min-w-0 text-[11px] {notice.current.isError
-            ? 'line-clamp-2 select-text text-red-400'
-            : 'truncate text-primary'}"
-          {@attach tooltip({
-            content: notice.current.text,
-            overflowOnly: true,
-          })}
-        >
-          {notice.current.text}
-        </span>
-      {/if}
-
-      <div class="ml-auto flex shrink-0 items-center gap-1">
+    <div class="ml-auto flex shrink-0 items-center gap-1">
+      {#if ready}
         <span class="hidden pr-1 text-[11px] text-muted-foreground @2xl:inline">
           {t('sftp.dragHint', 'Drag files between panes')}
         </span>
+      {/if}
 
-        {@render historyButton(
-          Undo2,
-          t('sftp.undo', 'Undo'),
-          history.canUndo,
-          history.undoLabel,
-          history.undo,
-        )}
-        {@render historyButton(
-          Redo2,
-          t('sftp.redo', 'Redo'),
-          history.canRedo,
-          history.redoLabel,
-          history.redo,
-        )}
+      {@render historyButton(
+        Undo2,
+        t('sftp.undo', 'Undo'),
+        history.canUndo,
+        history.undoLabel,
+        history.undo,
+      )}
+      {@render historyButton(
+        Redo2,
+        t('sftp.redo', 'Redo'),
+        history.canRedo,
+        history.redoLabel,
+        history.redo,
+      )}
 
-        <span class="mx-1 h-4 w-px bg-border"></span>
+      <span class="mx-1 h-4 w-px bg-border"></span>
 
-        <span class="relative inline-flex">
-          <IconButton
-            icon={ListEnd}
-            size="sm"
-            label={t('sftp.transfers', 'Transfers')}
-            pressed={transfersOpen}
-            bind:ref={transfersAnchor}
-            onclick={() => (transfersOpen = !transfersOpen)}
-          />
-          {#if activeTransfers > 0}
-            <span class="badge">{activeTransfers}</span>
-          {/if}
-        </span>
-
+      <span class="relative inline-flex">
         <IconButton
-          icon={Trash2}
+          icon={ListEnd}
           size="sm"
-          danger
-          label={t('sftp.delete', 'Delete')}
-          disabled={remoteSelection.length === 0}
-          onclick={() => askDelete('remote', remoteSelection)}
+          label={t('sftp.transfers', 'Transfers')}
+          pressed={transfersOpen}
+          bind:ref={transfersAnchor}
+          onclick={() => (transfersOpen = !transfersOpen)}
         />
-      </div>
-    </header>
+        {#if activeTransfers > 0}
+          <span class="badge">{activeTransfers}</span>
+        {/if}
+      </span>
 
-    <div
-      class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain bg-surface-overlay @2xl:flex-row"
+      <IconButton
+        icon={Trash2}
+        size="sm"
+        danger
+        label={t('sftp.delete', 'Delete')}
+        disabled={remoteSelection.length === 0}
+        onclick={() => askDelete('remote', remoteSelection)}
+      />
+    </div>
+  </header>
+
+  <div
+    class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain bg-surface-overlay @2xl:flex-row"
+  >
+    <section
+      class="pane border-b border-border @2xl:border-r @2xl:border-b-0 {dropSide ===
+        'local' && dropNodeSide !== 'local'
+        ? 'pane-drop'
+        : ''}"
+      aria-label={t('sftp.thisMac', 'This computer')}
+      onfocusin={() => (activeSide = 'local')}
+      onpointerdowncapture={() => (activeSide = 'local')}
+      ondragover={(event) => onPaneDragOver('local', event)}
+      ondragleave={(event) => onPaneDragLeave('local', event)}
+      ondrop={(event) => onPaneDrop('local', event)}
     >
-      <section
-        class="pane border-b border-border @2xl:border-r @2xl:border-b-0 {dropSide ===
-          'local' && dropNodeSide !== 'local'
-          ? 'pane-drop'
-          : ''}"
-        aria-label={t('sftp.thisMac', 'This computer')}
-        onfocusin={() => (activeSide = 'local')}
-        onpointerdowncapture={() => (activeSide = 'local')}
-        ondragover={(event) => onPaneDragOver('local', event)}
-        ondragleave={(event) => onPaneDragLeave('local', event)}
-        ondrop={(event) => onPaneDrop('local', event)}
+      <FileExplorer
+        bind:this={localExplorer}
+        dataSource={fileSystemExplorerDataSource}
+        {columns}
+        draggableNodes
+        contextMenuNodes
+        fillHeight
+        viewportMaxHeight=""
+        className="min-h-0 flex-1"
+        onPathChange={(detail) => (localPath = detail.path)}
+        onLoad={(detail) => (localPath = detail.path)}
+        onActivate={onLocalActivate}
+        containerDropTargets
+        dropActive={acceptsLocalDrop}
+        onNodeDragStart={(event) => onNodeDragStart('local', event)}
+        onNodeDragEnd={endDrag}
+        onNodeDrop={(event) => onNodeDrop('local', event)}
+        onNodeDropTarget={(event) => onNodeDropTarget('local', event)}
+        onRenameNode={(detail) =>
+          void renameNode('local', detail.node, detail.name)}
+        onCreateFolder={(detail) => void createEntry('local', 'folder', detail)}
+        onCreateFile={(detail) => void createEntry('local', 'file', detail)}
+        onNodeContextMenu={(event) => openMenu('local', event)}
+        onBackgroundContextMenu={(detail) =>
+          openBackgroundMenu('local', detail)}
+        onDeleteNodes={(detail) => askDelete('local', detail.nodes)}
       >
-        <FileExplorer
-          bind:this={localExplorer}
-          dataSource={fileSystemExplorerDataSource}
-          {columns}
-          draggableNodes
-          contextMenuNodes
-          fillHeight
-          viewportMaxHeight=""
-          className="min-h-0 flex-1"
-          onPathChange={(detail) => (localPath = detail.path)}
-          onLoad={(detail) => (localPath = detail.path)}
-          onActivate={onLocalActivate}
-          containerDropTargets
-          dropActive={acceptsLocalDrop}
-          onNodeDragStart={(event) => onNodeDragStart('local', event)}
-          onNodeDragEnd={endDrag}
-          onNodeDrop={(event) => onNodeDrop('local', event)}
-          onNodeDropTarget={(event) => onNodeDropTarget('local', event)}
-          onRenameNode={(detail) =>
-            void renameNode('local', detail.node, detail.name)}
-          onCreateFolder={(detail) =>
-            void createEntry('local', 'folder', detail)}
-          onCreateFile={(detail) => void createEntry('local', 'file', detail)}
-          onNodeContextMenu={(event) => openMenu('local', event)}
-          onBackgroundContextMenu={(detail) =>
-            openBackgroundMenu('local', detail)}
-          onDeleteNodes={(detail) => askDelete('local', detail.nodes)}
-        >
-          {#snippet toolbarStart()}
-            {@render paneLabel(
-              HardDrive,
-              'local',
-              t('sftp.thisMac', 'This computer'),
-              '',
-            )}
-          {/snippet}
-          {#snippet toolbarEnd()}
-            {@render paneActions('local')}
-          {/snippet}
-        </FileExplorer>
-      </section>
+        {#snippet toolbarStart()}
+          {@render paneLabel(
+            HardDrive,
+            'local',
+            t('sftp.thisMac', 'This computer'),
+            '',
+          )}
+        {/snippet}
+        {#snippet toolbarEnd()}
+          {@render paneActions('local')}
+        {/snippet}
+      </FileExplorer>
+    </section>
 
-      <section
-        class="pane border-t border-border @2xl:border-t-0 @2xl:border-l {dropSide ===
-          'remote' && dropNodeSide !== 'remote'
-          ? 'pane-drop'
-          : ''}"
-        aria-label={t('sftp.server', 'Server')}
-        onfocusin={() => (activeSide = 'remote')}
-        onpointerdowncapture={() => (activeSide = 'remote')}
-        ondragover={(event) => onPaneDragOver('remote', event)}
-        ondragleave={(event) => onPaneDragLeave('remote', event)}
-        ondrop={(event) => onPaneDrop('remote', event)}
-      >
+    <section
+      class="pane border-t border-border @2xl:border-t-0 @2xl:border-l {dropSide ===
+        'remote' && dropNodeSide !== 'remote'
+        ? 'pane-drop'
+        : ''}"
+      aria-label={t('sftp.server', 'Server')}
+      onfocusin={() => (activeSide = 'remote')}
+      onpointerdowncapture={() => (activeSide = 'remote')}
+      ondragover={(event) => onPaneDragOver('remote', event)}
+      ondragleave={(event) => onPaneDragLeave('remote', event)}
+      ondrop={(event) => onPaneDrop('remote', event)}
+    >
+      {#if ready}
         <FileExplorer
           bind:this={remoteExplorer}
           dataSource={remoteSource}
@@ -1035,9 +1043,19 @@
             {@render paneActions('remote')}
           {/snippet}
         </FileExplorer>
-      </section>
-    </div>
-  {/if}
+      {/if}
+
+      <ConnectionState
+        {status}
+        {connection}
+        {progress}
+        errorMessage={connectError}
+        phaseLabels={SFTP_PHASE_LABELS}
+        dismissible={false}
+        onReconnect={connect}
+      />
+    </section>
+  </div>
 
   <FloatingDropdown
     open={transfersOpen}
@@ -1090,7 +1108,7 @@
               duplicateRemote,
             )}
           {/if}
-        {:else}
+        {:else if ready}
           {@render menuItem(
             ArrowUpFromLine,
             t('sftp.upload', 'Upload'),
@@ -1153,16 +1171,6 @@
     selectionEnd={prompt?.selectionEnd ?? null}
     onSubmit={submitPrompt}
     onClose={() => (prompt = null)}
-  />
-
-  <ConnectionState
-    {status}
-    {connection}
-    {progress}
-    errorMessage={connectError}
-    phaseLabels={SFTP_PHASE_LABELS}
-    dismissible={false}
-    onReconnect={connect}
   />
 </div>
 
