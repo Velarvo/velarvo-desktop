@@ -32,6 +32,10 @@ updates:
       day: monday
       time: "06:20"
       timezone: Europe/Prague
+    ignore:
+      # typescript-eslint does not support TS 7 yet
+      - dependency-name: typescript
+        versions: [">=7"]
     groups:
       wails-runtime:
         patterns: ["@wailsio/runtime"]

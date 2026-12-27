@@ -409,8 +409,8 @@
         </li>
 
         {#each filteredKeys as key, index (key.id)}
-          {@const isActive = index === activeIndex}
-          {@const isSelected = key.id === selectedKeyId}
+          {const isActive = $derived(index === activeIndex)}
+          {const isSelected = $derived(key.id === selectedKeyId)}
           <li
             id={optionId(index)}
             role="option"

@@ -538,7 +538,7 @@
 
         <div class="space-y-1.5">
           {#each sshConnectionList as connection (connection.id)}
-            {@const isActive = sshState.selectedId === connection.id}
+            {const isActive = $derived(sshState.selectedId === connection.id)}
             <div class="group relative">
               <button
                 type="button"

@@ -846,7 +846,7 @@
   label: string,
   detail: string,
 )}
-  {@const PaneIcon = icon}
+  {const PaneIcon = $derived(icon)}
   <span
     class="flex max-w-56 min-w-0 shrink items-center gap-2 pr-1 pl-0.5"
     {@attach tooltip({

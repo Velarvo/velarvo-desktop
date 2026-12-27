@@ -341,15 +341,17 @@
       {/snippet}
 
       {#each group.tabs as tab, index (tab.id)}
-        {@const isActiveTab = group.activeTabId === tab.id}
-        {@const isDraggedTab =
+        {const isActiveTab = $derived(group.activeTabId === tab.id)}
+        {const isDraggedTab = $derived(
           editor.draggingTab?.tabId === tab.id &&
-          editor.draggingTab?.fromGroupId === group.id}
-        {@const terminalStatus =
+            editor.draggingTab?.fromGroupId === group.id,
+        )}
+        {const terminalStatus = $derived(
           tab.kind === EditorTabKind.SSHTerminal
             ? terminals.statuses[tab.id]
-            : undefined}
-        {@const SvelteComponent = TAB_KIND_ICON[tab.kind]}
+            : undefined,
+        )}
+        {const SvelteComponent = $derived(TAB_KIND_ICON[tab.kind])}
         <div
           class="flex h-full shrink-0 items-stretch {isDraggedTab &&
           sourceCollapsed

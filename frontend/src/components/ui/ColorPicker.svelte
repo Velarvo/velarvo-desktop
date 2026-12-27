@@ -31,7 +31,7 @@
 
   <div role="radiogroup" aria-label={label} class="grid grid-cols-9 gap-2">
     {#each colors as color (color)}
-      {@const selected = value === color}
+      {const selected = $derived(value === color)}
       <button
         type="button"
         role="radio"

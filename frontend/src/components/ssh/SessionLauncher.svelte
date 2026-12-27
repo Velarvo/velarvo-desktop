@@ -173,7 +173,7 @@
           class="launcher-list mt-3 min-h-0 overflow-y-auto overscroll-contain rounded-md border border-border bg-fill-subtle"
         >
           {#each connections as connection, index (connection.id)}
-            {@const active = index === activeIndex}
+            {const active = $derived(index === activeIndex)}
             <li
               class="flex items-center border-b border-border pr-2 transition-colors last:border-b-0 {active
                 ? 'bg-fill-hover'

@@ -21,7 +21,7 @@
   class="inline-flex rounded-md border border-border bg-fill p-0.5"
 >
   {#each options as option (option.value)}
-    {@const active = value === option.value}
+    {const active = $derived(value === option.value)}
     <button
       type="button"
       role="radio"

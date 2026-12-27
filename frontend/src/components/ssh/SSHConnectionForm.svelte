@@ -673,9 +673,9 @@
     class="flex shrink-0 items-center gap-2 border-t border-border bg-surface-base px-4 py-2.5 @max-sm:px-3"
   >
     {#if isConnected || justSaved.current}
-      {@const statusLabel = isConnected
-        ? t('ssh.connected', 'Connected')
-        : t('ssh.saved', 'Saved')}
+      {const statusLabel = $derived(
+        isConnected ? t('ssh.connected', 'Connected') : t('ssh.saved', 'Saved'),
+      )}
       <span
         class="flex min-w-0 items-center gap-2 text-xs text-primary"
         {@attach tooltip({ content: statusLabel })}

@@ -327,8 +327,8 @@
               </li>
             {/if}
             {#each group.keys as key (key.id)}
-              {@const isSelected = key.id === selectedId}
-              {@const count = connectionsUsing(key.id).length}
+              {const isSelected = $derived(key.id === selectedId)}
+              {const count = $derived(connectionsUsing(key.id).length)}
               <li>
                 <button
                   type="button"

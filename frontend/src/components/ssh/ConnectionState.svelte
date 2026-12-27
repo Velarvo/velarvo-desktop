@@ -189,7 +189,7 @@
       >
         <div class="flex flex-col items-center text-center">
           <span class="tile" aria-hidden="true">
-            <span class="tile-ring" class:spinning={isConnecting && motion}
+            <span class={['tile-ring', isConnecting && motion && 'spinning']}
             ></span>
             <span class="tile-face">
               {#if connection?.os}
@@ -238,7 +238,7 @@
             <li class="step step-{step.state} min-w-0">
               <span class="bar" aria-hidden="true">
                 <span class="fill"></span>
-                <span class="sweep" class:running={motion}></span>
+                <span class={['sweep', motion && 'running']}></span>
               </span>
               <span
                 class="mt-2 flex items-baseline justify-center gap-1.5 text-[11.5px]"
