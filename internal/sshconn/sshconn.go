@@ -1,6 +1,7 @@
 package sshconn
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -188,8 +189,11 @@ func (s *Service) Update(ctx context.Context, id string, input ConnectionInput) 
 	if err := db.Affected(result, ErrNotFound); err != nil {
 		return Connection{}, err
 	}
-	// a live client would keep sending commands to the prev server
-	if !current.pointsTo(f.Host, f.Port, f.Username) {
+	updated := current
+	updated.Host, updated.Port, updated.Username = f.Host, f.Port, f.Username
+	updated.KeyID, updated.password = input.KeyID, password
+	// a live client would keep using the prev server or credentials
+	if !current.sameLogin(updated) {
 		s.clients.close(id)
 	}
 	return s.get(ctx, id)
@@ -222,8 +226,8 @@ func (s *Service) Connect(ctx context.Context, id string) (Connection, error) {
 		return Connection{}, err
 	}
 	// an edit made while dialing found no client to close
-	latest, err := s.get(ctx, id)
-	if err == nil && !latest.pointsTo(r.Host, r.Port, r.Username) {
+	latest, err := s.getRow(ctx, id)
+	if err == nil && !latest.sameLogin(r) {
 		err = ErrConnectionChanged
 	}
 	if err != nil {
@@ -371,8 +375,10 @@ func (s *Service) scan(scanner interface{ Scan(...any) error }) (row, error) {
 	return r, nil
 }
 
-func (c Connection) pointsTo(host string, port int, username string) bool {
-	return c.Host == host && c.Port == port && c.Username == username
+// a password saved again counts as changed; sealing never repeats its output
+func (r row) sameLogin(other row) bool {
+	return r.Host == other.Host && r.Port == other.Port && r.Username == other.Username &&
+		r.KeyID == other.KeyID && bytes.Equal(r.password, other.password)
 }
 
 func nullable(id string) any {

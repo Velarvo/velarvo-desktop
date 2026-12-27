@@ -362,7 +362,6 @@
     "addKey": "SSH klíč",
     "addPassword": "Heslo",
     "saved": "Uloženo",
-    "connect": "Připojit",
     "keyPlaceholder": "Hledej klíče nebo vlož privátní klíč",
     "sshKey": "SSH klíč",
     "privateKey": "Privátní klíč",

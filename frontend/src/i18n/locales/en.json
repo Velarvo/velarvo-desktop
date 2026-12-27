@@ -362,7 +362,6 @@
     "addKey": "SSH key",
     "addPassword": "Password",
     "saved": "Saved",
-    "connect": "Connect",
     "keyPlaceholder": "Search keys or paste a private key",
     "sshKey": "SSH Key",
     "privateKey": "Private key",

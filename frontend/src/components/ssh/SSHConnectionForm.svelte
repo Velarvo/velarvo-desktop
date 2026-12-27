@@ -706,7 +706,7 @@
       disabled={busy || keyBusy}
       onclick={connect}
     >
-      {t('ssh.connect', 'Connect')}
+      {t('ssh.saveAndConnect', 'Save & connect')}
     </Button>
   </footer>
 </div>
