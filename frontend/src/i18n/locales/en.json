@@ -64,6 +64,7 @@
     "SETTINGS_UNSUPPORTED_VALUE": "This setting value is not supported.",
     "SSH_CONNECT_FAILED": "Could not connect to the host. Check the address and credentials.",
     "SSH_CONNECTION_CHANGED": "The connection was changed in the meantime. Connect again.",
+    "SSH_CONNECTION_LOST": "The connection to the server was lost.",
     "SSH_DUPLICATE_KEY": "This key is already in the workspace.",
     "SSH_INVALID_INPUT": "Please fill in the required connection fields.",
     "SSH_INVALID_KEY": "The SSH key could not be read. Check the key and its passphrase.",
@@ -425,7 +426,6 @@
   "sftp": {
     "active": "active",
     "clearFinished": "Clear finished",
-    "connectionLost": "The connection to the server was lost.",
     "copyFailed": "Could not copy the path",
     "copyPath": "Copy path",
     "copySuffix": "copy",

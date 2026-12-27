@@ -84,21 +84,48 @@ func (s *SFTP) client(connectionID string) (*sftp.Client, error) {
 		return nil, fmt.Errorf("open sftp: %w", err)
 	}
 	s.opened[connectionID] = sftpClient{ssh: sshClient, sftp: client}
+	go s.watch(connectionID, client)
 	return client, nil
 }
 
-func (s *SFTP) Home(connectionID string) (string, error) {
+// the server can end the sftp session while the ssh conn stays alive
+func (s *SFTP) watch(connectionID string, client *sftp.Client) {
+	_ = client.Wait()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.opened[connectionID].sftp == client {
+		delete(s.opened, connectionID)
+	}
+}
+
+func asConnectionLost(err error) error {
+	if errors.Is(err, sftp.ErrSSHFxConnectionLost) {
+		return fmt.Errorf("%w: %w", ErrConnectionLost, err)
+	}
+	return err
+}
+
+func (s *SFTP) Home(connectionID string) (_ string, err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return "", err
 	}
-	if wd, err := client.Getwd(); err == nil && wd != "" {
-		return wd, nil
+	wd, err := client.Getwd()
+	if errors.Is(err, sftp.ErrSSHFxConnectionLost) {
+		return "", err
 	}
-	return "/", nil
+	if err != nil || wd == "" {
+		return "/", nil
+	}
+	return wd, nil
 }
 
-func (s *SFTP) List(connectionID, dir string) ([]files.Entry, error) {
+func (s *SFTP) List(connectionID, dir string) (_ []files.Entry, err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return nil, err
@@ -133,7 +160,9 @@ func (s *SFTP) List(connectionID, dir string) ([]files.Entry, error) {
 	return entries, nil
 }
 
-func (s *SFTP) Mkdir(connectionID, dir string) error {
+func (s *SFTP) Mkdir(connectionID, dir string) (err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return err
@@ -146,7 +175,9 @@ func (s *SFTP) Mkdir(connectionID, dir string) error {
 	return client.Mkdir(dir)
 }
 
-func (s *SFTP) CreateFile(connectionID, target string) error {
+func (s *SFTP) CreateFile(connectionID, target string) (err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return err
@@ -163,7 +194,9 @@ func (s *SFTP) CreateFile(connectionID, target string) error {
 	return file.Close()
 }
 
-func (s *SFTP) Remove(connectionID, target string) error {
+func (s *SFTP) Remove(connectionID, target string) (err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return err
@@ -171,7 +204,9 @@ func (s *SFTP) Remove(connectionID, target string) error {
 	return client.RemoveAll(target)
 }
 
-func (s *SFTP) Rename(connectionID, from, to string) error {
+func (s *SFTP) Rename(connectionID, from, to string) (err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return err
@@ -179,7 +214,9 @@ func (s *SFTP) Rename(connectionID, from, to string) error {
 	return client.Rename(from, to)
 }
 
-func (s *SFTP) Copy(ctx context.Context, connectionID, from, to string) error {
+func (s *SFTP) Copy(ctx context.Context, connectionID, from, to string) (err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return err
@@ -204,7 +241,9 @@ func (s *SFTP) Copy(ctx context.Context, connectionID, from, to string) error {
 	return nil
 }
 
-func (s *SFTP) Preview(connectionID, remotePath string) (files.Preview, error) {
+func (s *SFTP) Preview(connectionID, remotePath string) (_ files.Preview, err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return files.Preview{}, err
@@ -218,7 +257,9 @@ func (s *SFTP) Preview(connectionID, remotePath string) (files.Preview, error) {
 	return files.BuildPreview(path.Base(remotePath), remotePath, info.Size(), file)
 }
 
-func (s *SFTP) Download(ctx context.Context, connectionID, remotePath, localPath, transferID string, conflict Conflict) (string, error) {
+func (s *SFTP) Download(ctx context.Context, connectionID, remotePath, localPath, transferID string, conflict Conflict) (_ string, err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return "", err
@@ -268,7 +309,9 @@ func (s *SFTP) Download(ctx context.Context, connectionID, remotePath, localPath
 	return target, nil
 }
 
-func (s *SFTP) Upload(ctx context.Context, connectionID, localPath, remotePath, transferID string, conflict Conflict) (string, error) {
+func (s *SFTP) Upload(ctx context.Context, connectionID, localPath, remotePath, transferID string, conflict Conflict) (_ string, err error) {
+	defer func() { err = asConnectionLost(err) }()
+
 	client, err := s.client(connectionID)
 	if err != nil {
 		return "", err

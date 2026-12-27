@@ -51,7 +51,7 @@
     previewRemoteFile,
     type FilePreview,
   } from '@/lib/filePreview'
-  import { describeError } from '@/lib/errors'
+  import { describeError, isConnectionLost } from '@/lib/errors'
   import { t } from '@/lib/i18n.svelte'
   import { logger } from '@/lib/logger'
   import { Transient } from '@/lib/transient.svelte'
@@ -154,13 +154,17 @@
     sshState.connections.find((item) => item.id === connectionId) ?? null,
   )
 
-  $effect(() => {
-    if (!ready || !connection || connection.connected) return
-    connectError = t('sftp.connectionLost')
+  const showConnectionLost = () => {
+    connectError = t('errors.SSH_CONNECTION_LOST')
     status = SSHTerminalStatus.Error
     remoteSelection = []
     // a row removed mid-drag never fires dragend
     if (dragging?.side === 'remote') endDrag()
+  }
+
+  $effect(() => {
+    if (!ready || !connection || connection.connected) return
+    showConnectionLost()
   })
 
   const sourceConnectionId = $derived(connectionId)
@@ -187,6 +191,10 @@
 
   const fail = (error: unknown, action = '') => {
     logger.error(`SFTP ${action || 'action'} failed`, error)
+    if (ready && isConnectionLost(error)) {
+      showConnectionLost()
+      return
+    }
     const message = describeError(error)
     flash(action ? `${action}: ${message}` : message, true)
   }
@@ -343,7 +351,7 @@
         }
       },
       redo: async () => {
-        if (!ready) throw new Error(t('sftp.connectionLost'))
+        if (!ready) throw new Error(t('errors.SSH_CONNECTION_LOST'))
         for (const { node, target } of uploaded) {
           const result = await uploadFile(connectionId, node.path, target)
           if (result.status === 'exists') {
@@ -1067,6 +1075,9 @@
           onLoad={(detail) => {
             remotePath = detail.path
             rememberRemoteNames(detail.nodes)
+          }}
+          onError={(detail) => {
+            if (isConnectionLost(detail.error)) showConnectionLost()
           }}
           onSelect={(detail) => (remoteSelection = detail.nodes)}
           onRenameNode={(detail) =>

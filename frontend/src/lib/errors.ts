@@ -21,5 +21,10 @@ export const codeOf = (error: unknown): string | undefined => {
   return undefined
 }
 
+export const isConnectionLost = (error: unknown): boolean => {
+  const code = codeOf(error)
+  return code === 'SSH_CONNECTION_LOST' || code === 'SSH_NOT_CONNECTED'
+}
+
 export const isCancelled = (error: unknown): boolean =>
   error instanceof CancelError

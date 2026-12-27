@@ -23,6 +23,7 @@ var (
 	ErrNoAuthMethod      = apperr.New("SSH_NO_AUTH_METHOD", "connection needs a password or a key")
 	ErrConnectFailed     = apperr.New("SSH_CONNECT_FAILED", "ssh connection failed")
 	ErrNotConnected      = apperr.New("SSH_NOT_CONNECTED", "ssh connection is not connected")
+	ErrConnectionLost    = apperr.New("SSH_CONNECTION_LOST", "ssh connection was lost")
 	ErrConnectionChanged = apperr.New("SSH_CONNECTION_CHANGED", "ssh connection was changed while connecting")
 )
 
