@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tooltip } from '@/components/ui/tooltip'
   import { onDestroy, onMount, tick } from 'svelte'
-  import { Check, Copy, Plus, X } from '@lucide/svelte'
+  import { Check, Copy, FolderTree, Plus, X } from '@lucide/svelte'
   import Alert from '@/components/ui/Alert.svelte'
   import Button from '@/components/ui/Button.svelte'
   import Field from '@/components/ui/Field.svelte'
@@ -13,7 +13,9 @@
   import { copyText } from '@/lib/clipboard'
   import { describeError } from '@/lib/errors'
   import { isPrivateKeyText, SSH_KEY_TYPE_OPTIONS } from '@/lib/sshPresentation'
+  import { sftpTabContent } from '@/lib/editorTabPresentation'
   import { t } from '@/lib/i18n.svelte'
+  import { modKey } from '@/lib/platform'
   import { TransientFlag } from '@/lib/transient.svelte'
   import {
     createSSHConnection,
@@ -71,10 +73,6 @@
   let lastCreatedKey = $state<SSHKey | null>(null)
   let showPublicKey = $state(false)
   const copiedPublicKey = new TransientFlag(2200)
-
-  const isMac =
-    typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform)
-  const modKey = isMac ? '⌘' : 'Ctrl'
 
   const justSaved = new TransientFlag(2500)
   let busy = $state(false)
@@ -200,6 +198,9 @@
       }),
     )
 
+  const openFiles = () =>
+    submit((connection) => replaceTab(tabId, sftpTabContent(connection)))
+
   const adoptKey = async (produce: () => Promise<SSHKey>) => {
     if (keyBusy) return
     keyBusy = true
@@ -282,7 +283,7 @@
     if (!(event.metaKey || event.ctrlKey) || event.isComposing) return
     if (event.key === 'Enter') {
       event.preventDefault()
-      void connect()
+      void (event.shiftKey ? openFiles() : connect())
     } else if (event.key.toLowerCase() === 's') {
       event.preventDefault()
       void save()
@@ -698,6 +699,20 @@
       onclick={save}
     >
       {t('common.save', 'Save')}
+    </Button>
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-label={t('ssh.saveAndOpenFiles', 'Save & open files')}
+      {@attach tooltip({
+        content: t('ssh.saveAndOpenFiles', 'Save & open files'),
+        shortcut: `${modKey}⇧↵`,
+      })}
+      disabled={busy || keyBusy}
+      onclick={openFiles}
+    >
+      <FolderTree class="h-4 w-4" />
+      <span class="@max-lg:sr-only">{t('sftp.files', 'Files')}</span>
     </Button>
     <Button
       size="sm"

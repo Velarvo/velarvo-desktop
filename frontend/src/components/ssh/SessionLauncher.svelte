@@ -2,8 +2,15 @@
   import { revealInScroller } from '@/lib/scroll'
   import { tooltip } from '@/components/ui/tooltip'
   import { tick } from 'svelte'
-  import { CornerDownLeft, Plus, Search, Server } from '@lucide/svelte'
+  import {
+    CornerDownLeft,
+    FolderTree,
+    Plus,
+    Search,
+    Server,
+  } from '@lucide/svelte'
   import Button from '@/components/ui/Button.svelte'
+  import IconButton from '@/components/ui/IconButton.svelte'
   import Input from '@/components/ui/Input.svelte'
   import OsIcon from '@/components/ui/OsIcon.svelte'
   import { t } from '@/lib/i18n.svelte'
@@ -13,6 +20,8 @@
     replaceTab,
     type EditorTabContent,
   } from '@/lib/editorLayout.svelte'
+  import { sftpTabContent } from '@/lib/editorTabPresentation'
+  import { modKey } from '@/lib/platform'
   import { selectSSHConnection, sshState } from '@/lib/sshConnections.svelte'
   import { formatRelativeTime, matchesSSHQuery } from '@/lib/sshPresentation'
   import { isSSHConnected, type SSHConnection } from '@/types/ssh'
@@ -64,6 +73,11 @@
     })
   }
 
+  const openFiles = (connection: SSHConnection) => {
+    selectSSHConnection(connection.id)
+    open(sftpTabContent(connection))
+  }
+
   const createConnection = () =>
     open({
       title: t('launcher.newConnection'),
@@ -90,7 +104,13 @@
         break
       case 'Enter': {
         const connection = connections[activeIndex]
-        if (connection) launch(connection)
+        if (!connection) break
+        if (event.metaKey || event.ctrlKey) {
+          event.preventDefault()
+          openFiles(connection)
+        } else {
+          launch(connection)
+        }
         break
       }
       case 'Escape':
@@ -154,13 +174,16 @@
         >
           {#each connections as connection, index (connection.id)}
             {@const active = index === activeIndex}
-            <li class="border-b border-border last:border-b-0">
+            <li
+              class="flex items-center border-b border-border pr-2 transition-colors last:border-b-0 {active
+                ? 'bg-fill-hover'
+                : 'hover:bg-fill'}"
+              onmouseenter={() => (activeIndex = index)}
+              onfocusin={() => (activeIndex = index)}
+            >
               <button
                 type="button"
-                class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors {active
-                  ? 'bg-fill-hover'
-                  : 'hover:bg-fill'}"
-                onmouseenter={() => (activeIndex = index)}
+                class="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-2 pl-3 text-left"
                 onclick={() => launch(connection)}
               >
                 <span
@@ -202,6 +225,16 @@
                     : 'opacity-0'}"
                 />
               </button>
+              <IconButton
+                icon={FolderTree}
+                label={t('sftp.openFiles')}
+                tooltip={false}
+                onclick={() => openFiles(connection)}
+                {@attach tooltip({
+                  content: t('sftp.openFiles'),
+                  shortcut: `${modKey}↵`,
+                })}
+              />
             </li>
           {:else}
             <li class="px-4 py-8 text-center text-sm text-muted-foreground">

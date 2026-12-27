@@ -5,7 +5,9 @@ import {
   SquareTerminal,
   Workflow,
 } from '@lucide/svelte'
-import { EditorTabKind } from '@/lib/editorLayout.svelte'
+import { EditorTabKind, type EditorTabContent } from '@/lib/editorLayout.svelte'
+import { t } from '@/lib/i18n.svelte'
+import type { SSHConnection } from '@/types/ssh'
 
 type IconComponent = typeof SquareTerminal
 
@@ -24,3 +26,14 @@ export const TAB_KIND_LABEL: Record<EditorTabKind, [string, string]> = {
   [EditorTabKind.SFTP]: ['sftp.files', 'Files'],
   [EditorTabKind.SSHKeys]: ['keys.title', 'SSH keys'],
 }
+
+export const sftpTabTitle = (connection: SSHConnection): string =>
+  `${connection.name} · ${t('sftp.files', 'Files')}`
+
+export const sftpTabContent = (
+  connection: SSHConnection,
+): EditorTabContent => ({
+  title: sftpTabTitle(connection),
+  kind: EditorTabKind.SFTP,
+  data: { connectionId: connection.id },
+})

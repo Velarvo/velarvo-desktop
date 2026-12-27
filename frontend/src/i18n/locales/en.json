@@ -245,7 +245,7 @@
     "addSection": "Add section",
     "resourceTypes": "Resource types",
     "resize": "Resize sidebar",
-    "noSSHMatches": "No SSH connections match your search.",
+    "noSSHMatches": "No servers match your search.",
     "collections": "Collections",
     "sectionNamePlaceholder": "Section name",
     "blockNamePlaceholder": "Block name",
@@ -270,8 +270,8 @@
     },
     "rail": {
       "ssh": {
-        "label": "SSH",
-        "shortLabel": "SSH"
+        "label": "Servers",
+        "shortLabel": "Servers"
       },
       "ftp": {
         "label": "File Transfer",
@@ -289,9 +289,9 @@
     "panels": {
       "ssh": {
         "eyebrow": "Access",
-        "title": "SSH Connections",
-        "searchPlaceholder": "Search SSH hosts…",
-        "empty": "No SSH connections yet."
+        "title": "Servers",
+        "searchPlaceholder": "Search servers…",
+        "empty": "No servers yet."
       },
       "ftp": {
         "eyebrow": "Transfer",
@@ -324,9 +324,11 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "saveAndConnect": "Save & connect",
+    "saveAndOpenFiles": "Save & open files",
     "connected": "Connected",
     "strictHostKeyHint": "Verifies the host key on first connect and rejects changes.",
     "terminal": "Terminal",
+    "openTerminal": "Open terminal",
     "connecting": "Connecting…",
     "closed": "Closed",
     "connectionError": "Connection error",
@@ -443,6 +445,7 @@
     "newFolderPrompt": "New folder name",
     "newName": "New name",
     "noTransfers": "No transfers yet.",
+    "openFiles": "Open files",
     "pathCopied": "Path copied",
     "phaseSession": "SFTP session",
     "redo": "Redo",
@@ -485,7 +488,7 @@
   },
   "launcher": {
     "title": "Start a session",
-    "subtitle": "Open a terminal on one of your saved connections.",
+    "subtitle": "Open a terminal or files on one of your saved connections.",
     "searchPlaceholder": "Search by name, host or user",
     "newConnection": "New connection",
     "noMatches": "No connections match your search.",

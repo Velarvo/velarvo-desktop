@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tooltip } from '@/components/ui/tooltip'
   import type { IconComponent } from '@/types/icon'
   import IconButton from '@/components/ui/IconButton.svelte'
   import Input from '@/components/ui/Input.svelte'
@@ -13,10 +12,12 @@
     KeyRound,
     Plus,
     Search,
-    Terminal,
+    Server,
+    SquareTerminal,
   } from '@lucide/svelte'
   import ConnectionRow from '@/components/ssh/ConnectionRow.svelte'
   import FloatingDropdown from '@/components/ui/FloatingDropdown.svelte'
+  import { sftpTabTitle } from '@/lib/editorTabPresentation'
   import { t } from '@/lib/i18n.svelte'
   import { navigate, router } from '@/lib/router.svelte'
   import { selectSSHConnection, sshState } from '@/lib/sshConnections.svelte'
@@ -145,7 +146,7 @@
       id: 'ssh',
       label: t('sidebar.rail.ssh.label'),
       shortLabel: t('sidebar.rail.ssh.shortLabel'),
-      icon: Terminal,
+      icon: Server,
     },
     {
       id: 'db',
@@ -287,10 +288,7 @@
   const openSFTP = (connection: SSHConnection) => {
     activeMode = 'ssh'
     selectSSHConnection(connection.id)
-    openSFTPForConnection(
-      connection.id,
-      `${connection.name} · ${t('sftp.files', 'Files')}`,
-    )
+    openSFTPForConnection(connection.id, sftpTabTitle(connection))
     goToDashboard()
   }
 
@@ -557,21 +555,22 @@
                 <ConnectionRow {connection} active={isActive} />
               </button>
 
-              <button
-                type="button"
-                class="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-fill-active hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
-                aria-label={t('sftp.openFiles', 'Open files (SFTP)')}
-                {@attach tooltip({
-                  content: t('sftp.openFiles', 'Open files (SFTP)'),
-                  placement: 'right',
-                })}
-                onclick={(event) => {
-                  event.stopPropagation()
-                  openSFTP(connection)
-                }}
+              <div
+                class="absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-popover p-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
               >
-                <FolderTree size={14} strokeWidth={2.1} />
-              </button>
+                <IconButton
+                  icon={SquareTerminal}
+                  size="xs"
+                  label={t('ssh.openTerminal', 'Open terminal')}
+                  onclick={() => handleOpenSSHTerminal(connection.id)}
+                />
+                <IconButton
+                  icon={FolderTree}
+                  size="xs"
+                  label={t('sftp.openFiles', 'Open files')}
+                  onclick={() => openSFTP(connection)}
+                />
+              </div>
             </div>
           {/each}
         </div>

@@ -245,7 +245,7 @@
     "addSection": "Přidat sekci",
     "resourceTypes": "Typy zdrojů",
     "resize": "Změnit šířku sidebaru",
-    "noSSHMatches": "Hledání neodpovídá žádné SSH spojení.",
+    "noSSHMatches": "Hledání neodpovídá žádný server.",
     "collections": "Kolekce",
     "sectionNamePlaceholder": "Název sekce",
     "blockNamePlaceholder": "Název bloku",
@@ -270,8 +270,8 @@
     },
     "rail": {
       "ssh": {
-        "label": "SSH",
-        "shortLabel": "SSH"
+        "label": "Servery",
+        "shortLabel": "Servery"
       },
       "ftp": {
         "label": "Přenos souborů",
@@ -289,9 +289,9 @@
     "panels": {
       "ssh": {
         "eyebrow": "Přístup",
-        "title": "SSH připojení",
-        "searchPlaceholder": "Hledat SSH hosty…",
-        "empty": "Zatím tu nejsou žádná SSH připojení."
+        "title": "Servery",
+        "searchPlaceholder": "Hledat servery…",
+        "empty": "Zatím tu nejsou žádné servery."
       },
       "ftp": {
         "eyebrow": "Přenos",
@@ -324,9 +324,11 @@
     "showPassword": "Zobrazit heslo",
     "hidePassword": "Skrýt heslo",
     "saveAndConnect": "Uložit a připojit",
+    "saveAndOpenFiles": "Uložit a otevřít soubory",
     "connected": "Připojeno",
     "strictHostKeyHint": "Ověří host key při prvním připojení a odmítne změny.",
     "terminal": "Terminál",
+    "openTerminal": "Otevřít terminál",
     "connecting": "Připojuji…",
     "closed": "Ukončeno",
     "connectionError": "Chyba připojení",
@@ -443,6 +445,7 @@
     "newFolderPrompt": "Název nové složky",
     "newName": "Nový název",
     "noTransfers": "Zatím žádné přenosy.",
+    "openFiles": "Otevřít soubory",
     "pathCopied": "Cesta zkopírována",
     "phaseSession": "SFTP relace",
     "redo": "Znovu",
@@ -485,7 +488,7 @@
   },
   "launcher": {
     "title": "Spustit relaci",
-    "subtitle": "Otevři terminál na jednom z uložených spojení.",
+    "subtitle": "Otevři terminál nebo soubory na jednom z uložených spojení.",
     "searchPlaceholder": "Hledat podle názvu, hostitele nebo uživatele",
     "newConnection": "Nové spojení",
     "noMatches": "Hledání neodpovídá žádné spojení.",
