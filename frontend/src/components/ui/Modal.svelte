@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
+  export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 </script>
 
 <script lang="ts">
@@ -44,6 +44,7 @@
     md: 'max-w-lg',
     lg: 'max-w-2xl',
     xl: 'max-w-4xl',
+    '2xl': 'max-w-6xl',
   }
 
   const id = $props.id()

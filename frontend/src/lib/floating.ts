@@ -13,6 +13,7 @@ export interface PositionOptions {
   margin: number
   flip?: boolean
   fitViewport?: boolean
+  boundary?: DOMRect
 }
 
 export interface Position {
@@ -109,7 +110,7 @@ const resolveSide = (
 }
 
 export const computePosition = (
-  reference: DOMRect,
+  anchor: DOMRect,
   floating: Size,
   {
     placement,
@@ -117,9 +118,18 @@ export const computePosition = (
     margin,
     flip = true,
     fitViewport = false,
+    boundary,
   }: PositionOptions,
 ): Position => {
-  const viewport = viewportSize()
+  const viewport = boundary ?? viewportSize()
+  const originX = boundary?.left ?? 0
+  const originY = boundary?.top ?? 0
+  const reference = new DOMRect(
+    anchor.left - originX,
+    anchor.top - originY,
+    anchor.width,
+    anchor.height,
+  )
   const space: Record<Side, number> = {
     top: reference.top - offset - margin,
     bottom: viewport.height - reference.bottom - offset - margin,
@@ -177,8 +187,8 @@ export const computePosition = (
 
   return {
     side,
-    left: Math.round(left),
-    top: Math.round(top),
+    left: Math.round(left + originX),
+    top: Math.round(top + originY),
     maxHeight: clipped ? availableHeight : null,
     arrow: Math.round(arrow),
   }

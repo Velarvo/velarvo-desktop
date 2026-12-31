@@ -11,6 +11,7 @@
   import FloatingDropdown from '@/components/ui/FloatingDropdown.svelte'
 
   interface Props {
+    label: string
     value?: string
     options?: SelectOption[]
     placeholder?: string
@@ -21,6 +22,7 @@
   }
 
   let {
+    label,
     value = $bindable(''),
     options = [],
     placeholder = 'Select',
@@ -51,6 +53,7 @@
   class={`inline-flex h-9 w-full items-center justify-between gap-3 rounded-md border bg-fill px-3 text-left text-sm text-white outline-none transition hover:border-line-strong focus-visible:border-primary/50 disabled:cursor-not-allowed disabled:opacity-55 ${
     open ? 'border-primary/50 bg-fill-hover' : 'border-border'
   } ${triggerClass}`}
+  aria-label={`${label}: ${selected?.label ?? placeholder}`}
   aria-haspopup="listbox"
   aria-expanded={open}
   onclick={() => (open = !open)}
@@ -72,7 +75,11 @@
   panelClass={`flex flex-col overflow-hidden rounded-md border border-border bg-popover shadow-xl shadow-black/40 ${panelClass}`}
   onClose={() => (open = false)}
 >
-  <div class="max-h-72 min-h-0 flex-1 overflow-y-auto p-1" role="listbox">
+  <div
+    class="max-h-72 min-h-0 flex-1 overflow-y-auto p-1"
+    role="listbox"
+    aria-label={label}
+  >
     {#each options as option (option.value)}
       <button
         type="button"

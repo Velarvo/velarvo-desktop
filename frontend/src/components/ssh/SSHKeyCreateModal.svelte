@@ -119,6 +119,7 @@
       <Field label={t('keys.type')}>
         <div class="max-w-44">
           <Select
+            label={t('keys.type')}
             bind:value={keyType}
             options={SSH_KEY_TYPE_OPTIONS}
             disabled={submitting}

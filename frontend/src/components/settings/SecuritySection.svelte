@@ -6,6 +6,7 @@
   import { t } from '@/lib/i18n.svelte'
   import { navigate } from '@/lib/router.svelte'
   import { lockVault, vault } from '@/lib/vault.svelte'
+  import SettingsGroup from './SettingsGroup.svelte'
   import SettingsRow from './SettingsRow.svelte'
 
   interface Props {
@@ -41,39 +42,41 @@
   }
 </script>
 
-<SettingsRow
-  title={t('settings.security.vault')}
-  description={t('settings.security.vaultDescription')}
->
-  <Button
-    variant="secondary"
-    size="sm"
-    loading={locking}
-    disabled={!vault.isUnlocked}
-    onclick={lock}
+<SettingsGroup title={t('settings.security.vault')}>
+  <SettingsRow
+    title={t('settings.security.lockTitle')}
+    description={t('settings.security.vaultDescription')}
   >
-    {#if !locking}<LockKeyhole class="h-3.5 w-3.5" />{/if}
-    {locking
-      ? t('settings.security.locking')
-      : t('settings.security.lockVault')}
-  </Button>
-</SettingsRow>
+    <Button
+      variant="secondary"
+      size="sm"
+      loading={locking}
+      disabled={!vault.isUnlocked}
+      onclick={lock}
+    >
+      {#if !locking}<LockKeyhole class="h-3.5 w-3.5" />{/if}
+      {locking
+        ? t('settings.security.locking')
+        : t('settings.security.lockVault')}
+    </Button>
+  </SettingsRow>
 
-<SettingsRow
-  title={t('settings.security.autoLock')}
-  description={t('settings.security.autoLockDescription')}
->
-  <span class="text-sm text-fg-muted tabular-nums">{autoLock}</span>
-</SettingsRow>
+  <SettingsRow
+    title={t('settings.security.autoLock')}
+    description={t('settings.security.autoLockDescription')}
+  >
+    <span class="text-sm text-fg-muted tabular-nums">{autoLock}</span>
+  </SettingsRow>
 
-<SettingsRow
-  title={t('settings.security.unlockMethod')}
-  description={t('settings.security.unlockMethodDescription')}
->
-  <span class="text-sm text-fg-muted">
-    {t('settings.security.masterPassword')}
-  </span>
-</SettingsRow>
+  <SettingsRow
+    title={t('settings.security.unlockMethod')}
+    description={t('settings.security.unlockMethodDescription')}
+  >
+    <span class="text-sm text-fg-muted">
+      {t('settings.security.masterPassword')}
+    </span>
+  </SettingsRow>
+</SettingsGroup>
 
 {#if errorMessage}
   <div class="mt-4">

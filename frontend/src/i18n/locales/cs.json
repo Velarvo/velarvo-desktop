@@ -61,6 +61,8 @@
     "PROJECT_ICON_NOT_FOUND": "Ikona projektu nebyla nalezena",
     "PROJECT_INVALID_INPUT": "Neplatná projektová data",
     "PROJECT_NOT_FOUND": "Projekt nebyl nalezen",
+    "SETTINGS_IMPORT_EMPTY": "V souboru není nic, co by šlo převzít.",
+    "SETTINGS_IMPORT_UNREADABLE": "Soubor nejde přečíst jako konfigurace terminálu.",
     "SETTINGS_UNSUPPORTED_VALUE": "Tato hodnota nastavení není podporována.",
     "SSH_CONNECT_FAILED": "Nepodařilo se připojit k hostiteli. Zkontroluj adresu a přihlašovací údaje.",
     "SSH_CONNECTION_CHANGED": "Připojení se mezitím změnilo. Připoj se znovu.",
@@ -107,7 +109,9 @@
     "copied": "Zkopírováno",
     "copy": "Kopírovat",
     "clear": "Vymazat",
-    "optional": "Volitelné"
+    "optional": "Volitelné",
+    "increase": "Zvýšit",
+    "decrease": "Snížit"
   },
   "vaultLayout": {
     "heroLine1": "Desktopové nástroje pro",
@@ -118,8 +122,13 @@
   },
   "settings": {
     "title": "Nastavení",
+    "search": "Hledat v nastavení",
+    "noMatches": "Hledání neodpovídá žádné nastavení.",
+    "groups": {
+      "general": "Obecné",
+      "terminal": "Terminál"
+    },
     "security": {
-      "nav": "Zabezpečení",
       "title": "Zabezpečení",
       "subtitle": "Jak je chráněný tvůj lokální vault.",
       "vault": "Vault",
@@ -130,14 +139,101 @@
       "autoLockDescription": "Vault se sám zamkne po této době nečinnosti.",
       "unlockMethod": "Způsob odemčení",
       "unlockMethodDescription": "Klíč potřebný k dešifrování vaultu.",
-      "masterPassword": "Master password"
+      "masterPassword": "Master password",
+      "lockTitle": "Zamčení vaultu"
     },
     "preferences": {
-      "nav": "Předvolby",
       "title": "Předvolby",
       "subtitle": "Výchozí nastavení rozhraní pro toto zařízení.",
       "language": "Jazyk",
-      "languageDescription": "Změna se projeví okamžitě."
+      "languageDescription": "Změna se projeví okamžitě.",
+      "interface": "Rozhraní"
+    },
+    "theme": {
+      "title": "Vzhled",
+      "subtitle": "Barvy terminálu. Změny se hned projeví i v otevřených terminálech."
+    },
+    "text": {
+      "title": "Písmo a kurzor",
+      "subtitle": "Jak vypadá text a kurzor v terminálu."
+    },
+    "behavior": {
+      "title": "Chování",
+      "subtitle": "Historie, schránka a klávesnice v terminálu."
+    },
+    "import": {
+      "title": "Import",
+      "subtitle": "Převezme nastavení z kitty nebo Ghostty. Původní soubor se nezmění."
+    },
+    "terminal": {
+      "reset": "Obnovit výchozí",
+      "resetTitle": "Obnovit výchozí nastavení?",
+      "resetMessage": "Vrátí motiv, písmo, kurzor i chování terminálu. Importované motivy zůstanou.",
+      "theme": "Motiv",
+      "removeTheme": "Odebrat motiv",
+      "contrast": "Minimální kontrast",
+      "contrastDescription": "Upraví barvu textu, který na pozadí skoro není vidět.",
+      "contrastOff": "Vypnutý",
+      "contrastLow": "Nízký (3 : 1)",
+      "contrastMedium": "Střední (4,5 : 1)",
+      "contrastHigh": "Vysoký (7 : 1)",
+      "font": "Písmo",
+      "fontDescription": "Nabízí písma nainstalovaná v tomto počítači.",
+      "fontCustom": "Jiné písmo…",
+      "fontName": "Název písma",
+      "fontMissing": "Tohle písmo tu není nainstalované. Použije se JetBrains Mono.",
+      "fontSize": "Velikost",
+      "fontWeight": "Tloušťka textu",
+      "fontWeightDescription": "Pro běžný text v terminálu.",
+      "fontWeightBold": "Tloušťka tučného textu",
+      "fontWeightBoldDescription": "Pro prompt, názvy složek a další tučný text.",
+      "weight300": "Tenké",
+      "weight400": "Normální",
+      "weight500": "Střední",
+      "weight600": "Polotučné",
+      "weight700": "Tučné",
+      "weight800": "Extra tučné",
+      "lineHeight": "Výška řádku",
+      "letterSpacing": "Mezery mezi znaky",
+      "brightBold": "Tučný text jasnými barvami",
+      "brightBoldDescription": "Tučný text použije jasnější odstín stejné barvy.",
+      "cursorStyle": "Tvar kurzoru",
+      "cursorBlock": "Blok",
+      "cursorBar": "Čára",
+      "cursorUnderline": "Podtržení",
+      "cursorBlink": "Blikání kurzoru",
+      "scrollback": "Délka historie",
+      "scrollbackDescription": "Kolik řádků jde vrátit zpět. Delší historie zabere víc paměti.",
+      "scrollbackLines": "řádků",
+      "copyOnSelect": "Kopírovat při výběru",
+      "copyOnSelectDescription": "Označený text se hned zkopíruje do schránky.",
+      "rightClickPaste": "Vložit pravým tlačítkem",
+      "rightClickPasteDescription": "Pravé tlačítko vloží schránku místo otevření nabídky.",
+      "confirmMultiPaste": "Potvrdit vložení více řádků",
+      "confirmMultiPasteDescription": "Zeptá se, když by server vložené příkazy rovnou spustil.",
+      "optionAsMeta": "Option jako Meta",
+      "optionAsMetaDescription": "Zapne zkratky s Alt. Option pak nepíše speciální znaky.",
+      "importFound": "Nalezeno v tomto počítači",
+      "importNone": "Žádná konfigurace se nenašla. Vyber soubor ručně.",
+      "importChoose": "Vybrat soubor",
+      "importRead": "Načíst",
+      "importReview": "Co se převezme",
+      "importSkipped": "Nepřevezme se",
+      "importApply": "Použít nastavení",
+      "on": "Zapnuto",
+      "preview": "Náhled",
+      "themesImported": "Importované motivy",
+      "themesDark": "Tmavé motivy",
+      "themesLight": "Světlé motivy",
+      "readability": "Čitelnost a barvy",
+      "fontFamily": "Rodina písma",
+      "cursor": "Kurzor",
+      "history": "Historie",
+      "clipboard": "Schránka",
+      "keyboard": "Klávesnice",
+      "importOther": "Jiný soubor",
+      "importFile": "Soubor s konfigurací",
+      "importFileDescription": "Konfigurace nebo motiv jiného terminálu."
     }
   },
   "projects": {
@@ -381,7 +477,10 @@
     "fingerprint": "Otisk",
     "publicKey": "Veřejný klíč",
     "collapsePublicKey": "Sbalit",
-    "expandPublicKey": "Zobrazit celý klíč"
+    "expandPublicKey": "Zobrazit celý klíč",
+    "pasteTitle": "Vložit více řádků?",
+    "pasteMessage": "Server tyto řádky spustí hned po vložení.",
+    "pasteConfirm": "Vložit"
   },
   "keys": {
     "title": "SSH klíče",

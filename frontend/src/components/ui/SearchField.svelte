@@ -16,6 +16,7 @@
     dropdownWidth?: string
     tooltipPlacement?: TooltipPlacement
     class?: string
+    onkeydown?: (event: KeyboardEvent) => void
   }
 
   let {
@@ -27,6 +28,7 @@
     dropdownWidth = '18rem',
     tooltipPlacement = 'bottom',
     class: className = '',
+    onkeydown,
   }: Props = $props()
 
   let collapsed = $state(false)
@@ -69,10 +71,13 @@
       event.preventDefault()
       event.stopPropagation()
       value = ''
+      return
     }
+    onkeydown?.(event)
   }
 
   const onDropdownKeydown = (event: KeyboardEvent) => {
+    onkeydown?.(event)
     if (event.key === 'Enter') {
       event.preventDefault()
       closeDropdown()

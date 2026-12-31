@@ -50,6 +50,7 @@
   }: Props = $props()
 
   const DROPDOWN_OPEN_EVENT = 'floating-dropdown-opened'
+  const MIN_HEIGHT_IN_DIALOG = 160
 
   let dropdownElement = $state<HTMLDivElement | null>(null)
   let wasOpen = $state(false)
@@ -89,17 +90,28 @@
     node.style.overflowY = ''
 
     const { width, height } = node.getBoundingClientRect()
-    const position = computePosition(
-      reference,
-      { width, height },
-      {
-        placement,
-        offset: anchorRect ? offset : 0,
-        margin: viewportMargin,
-        flip,
-        fitViewport,
-      },
-    )
+    const place = (boundary?: DOMRect) =>
+      computePosition(
+        reference,
+        { width, height },
+        {
+          placement,
+          offset: anchorRect ? offset : 0,
+          margin: viewportMargin,
+          flip,
+          fitViewport,
+          boundary,
+        },
+      )
+
+    let position = place(node.closest('dialog')?.getBoundingClientRect())
+    // a small dialog would squash the panel, let it reach outside instead
+    if (
+      position.maxHeight !== null &&
+      position.maxHeight < MIN_HEIGHT_IN_DIALOG
+    ) {
+      position = place()
+    }
 
     if (position.maxHeight !== null) {
       node.style.maxHeight = `${position.maxHeight}px`

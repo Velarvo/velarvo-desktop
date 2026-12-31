@@ -11,12 +11,15 @@
 </script>
 
 <div
-  class="flex items-center justify-between gap-6 border-b border-line-subtle py-4 last:border-b-0"
+  data-setting={title}
+  class="flex items-center justify-between gap-6 border-b border-line-subtle px-4 py-3.5 first:rounded-t-lg last:rounded-b-lg last:border-b-0"
 >
   <div class="min-w-0">
     <p class="text-sm font-medium text-white">{title}</p>
     {#if description}
-      <p class="mt-0.5 text-sm text-muted-foreground">{description}</p>
+      <p class="mt-0.5 text-sm break-words text-muted-foreground">
+        {description}
+      </p>
     {/if}
   </div>
   {#if children}

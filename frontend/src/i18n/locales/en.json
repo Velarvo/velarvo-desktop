@@ -61,6 +61,8 @@
     "PROJECT_ICON_NOT_FOUND": "Project icon not found",
     "PROJECT_INVALID_INPUT": "Invalid project input",
     "PROJECT_NOT_FOUND": "Project not found",
+    "SETTINGS_IMPORT_EMPTY": "The file has nothing to import.",
+    "SETTINGS_IMPORT_UNREADABLE": "The file cannot be read as a terminal config.",
     "SETTINGS_UNSUPPORTED_VALUE": "This setting value is not supported.",
     "SSH_CONNECT_FAILED": "Could not connect to the host. Check the address and credentials.",
     "SSH_CONNECTION_CHANGED": "The connection was changed in the meantime. Connect again.",
@@ -107,7 +109,9 @@
     "copied": "Copied",
     "copy": "Copy",
     "clear": "Clear",
-    "optional": "Optional"
+    "optional": "Optional",
+    "increase": "Increase",
+    "decrease": "Decrease"
   },
   "vaultLayout": {
     "heroLine1": "Desktop tools for",
@@ -118,8 +122,13 @@
   },
   "settings": {
     "title": "Settings",
+    "search": "Search settings",
+    "noMatches": "No settings match your search.",
+    "groups": {
+      "general": "General",
+      "terminal": "Terminal"
+    },
     "security": {
-      "nav": "Security",
       "title": "Security",
       "subtitle": "How your local vault is protected.",
       "vault": "Vault",
@@ -130,14 +139,101 @@
       "autoLockDescription": "The vault locks itself after this period of inactivity.",
       "unlockMethod": "Unlock method",
       "unlockMethodDescription": "The key needed to decrypt your vault.",
-      "masterPassword": "Master password"
+      "masterPassword": "Master password",
+      "lockTitle": "Lock vault"
     },
     "preferences": {
-      "nav": "Preferences",
       "title": "Preferences",
       "subtitle": "Interface defaults for this device.",
       "language": "Language",
-      "languageDescription": "Changes apply immediately."
+      "languageDescription": "Changes apply immediately.",
+      "interface": "Interface"
+    },
+    "theme": {
+      "title": "Appearance",
+      "subtitle": "Terminal colors. Changes also apply to open terminals right away."
+    },
+    "text": {
+      "title": "Font and cursor",
+      "subtitle": "How text and the cursor look in the terminal."
+    },
+    "behavior": {
+      "title": "Behavior",
+      "subtitle": "Terminal history, clipboard and keyboard."
+    },
+    "import": {
+      "title": "Import",
+      "subtitle": "Takes settings from kitty or Ghostty. The original file is not changed."
+    },
+    "terminal": {
+      "reset": "Restore defaults",
+      "resetTitle": "Restore default settings?",
+      "resetMessage": "Resets the terminal theme, font, cursor and behavior. Imported themes stay.",
+      "theme": "Theme",
+      "removeTheme": "Remove theme",
+      "contrast": "Minimum contrast",
+      "contrastDescription": "Adjusts text that is hard to see on the background.",
+      "contrastOff": "Off",
+      "contrastLow": "Low (3 : 1)",
+      "contrastMedium": "Medium (4.5 : 1)",
+      "contrastHigh": "High (7 : 1)",
+      "font": "Font",
+      "fontDescription": "Lists fonts installed on this computer.",
+      "fontCustom": "Other font…",
+      "fontName": "Font name",
+      "fontMissing": "This font is not installed here. JetBrains Mono is used instead.",
+      "fontSize": "Size",
+      "fontWeight": "Text weight",
+      "fontWeightDescription": "For regular text in the terminal.",
+      "fontWeightBold": "Bold text weight",
+      "fontWeightBoldDescription": "For the prompt, folder names and other bold text.",
+      "weight300": "Light",
+      "weight400": "Regular",
+      "weight500": "Medium",
+      "weight600": "Semibold",
+      "weight700": "Bold",
+      "weight800": "Extra bold",
+      "lineHeight": "Line height",
+      "letterSpacing": "Letter spacing",
+      "brightBold": "Bold text in bright colors",
+      "brightBoldDescription": "Bold text uses the brighter shade of its color.",
+      "cursorStyle": "Cursor shape",
+      "cursorBlock": "Block",
+      "cursorBar": "Bar",
+      "cursorUnderline": "Underline",
+      "cursorBlink": "Blinking cursor",
+      "scrollback": "Scrollback",
+      "scrollbackDescription": "How many lines you can scroll back. More lines use more memory.",
+      "scrollbackLines": "lines",
+      "copyOnSelect": "Copy on select",
+      "copyOnSelectDescription": "Selected text is copied to the clipboard right away.",
+      "rightClickPaste": "Paste with right click",
+      "rightClickPasteDescription": "Right click pastes the clipboard instead of opening the menu.",
+      "confirmMultiPaste": "Confirm multi-line paste",
+      "confirmMultiPasteDescription": "Asks when the server would run the pasted commands right away.",
+      "optionAsMeta": "Option as Meta",
+      "optionAsMetaDescription": "Enables Alt shortcuts. Option no longer types special characters.",
+      "importFound": "Found on this computer",
+      "importNone": "No config was found. Choose the file yourself.",
+      "importChoose": "Choose file",
+      "importRead": "Read",
+      "importReview": "What will be imported",
+      "importSkipped": "Not imported",
+      "importApply": "Use these settings",
+      "on": "On",
+      "preview": "Preview",
+      "themesImported": "Imported themes",
+      "themesDark": "Dark themes",
+      "themesLight": "Light themes",
+      "readability": "Readability and colors",
+      "fontFamily": "Font family",
+      "cursor": "Cursor",
+      "history": "History",
+      "clipboard": "Clipboard",
+      "keyboard": "Keyboard",
+      "importOther": "Other file",
+      "importFile": "Config file",
+      "importFileDescription": "A config or theme from another terminal."
     }
   },
   "projects": {
@@ -381,7 +477,10 @@
     "fingerprint": "Fingerprint",
     "publicKey": "Public key",
     "collapsePublicKey": "Collapse",
-    "expandPublicKey": "Show the whole key"
+    "expandPublicKey": "Show the whole key",
+    "pasteTitle": "Paste multiple lines?",
+    "pasteMessage": "The server runs these lines as soon as they are pasted.",
+    "pasteConfirm": "Paste"
   },
   "keys": {
     "title": "SSH keys",

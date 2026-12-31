@@ -7,9 +7,15 @@ export {
 };
 
 export {
-    Language
+    CursorStyle,
+    Language,
+    TerminalApp
 } from "./models.js";
 
 export type {
-    Settings
+    Settings,
+    Terminal,
+    TerminalConfigFile,
+    TerminalImport,
+    TerminalTheme
 } from "./models.js";

@@ -5,7 +5,8 @@
   import OnboardingPage from '@/pages/vault/OnboardingPage.svelte'
   import UnlockPage from '@/pages/vault/UnlockPage.svelte'
   import Dashboard from '@/pages/Dashboard.svelte'
-  import { bootstrapLanguage, t } from '@/lib/i18n.svelte'
+  import { t } from '@/lib/i18n.svelte'
+  import { bootstrapSettings } from '@/lib/settings'
 
   type View = 'loading' | 'onboarding' | 'unlock' | 'dashboard'
 
@@ -18,7 +19,7 @@
   }
 
   onMount(() => {
-    void Promise.all([bootstrapLanguage(), bootstrapVault()])
+    void Promise.all([bootstrapSettings(), bootstrapVault()])
   })
 
   let view = $derived(

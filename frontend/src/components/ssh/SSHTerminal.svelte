@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments'
   import ConnectionState from '@/components/ssh/ConnectionState.svelte'
+  import PasteConfirmDialog from '@/components/ssh/PasteConfirmDialog.svelte'
   import { sshState } from '@/lib/sshConnections.svelte'
   import {
     acquireTerminal,
     fitTerminal,
     reconnectTerminal,
+    resolvePendingPaste,
     setTerminalVisible,
     type TerminalView,
   } from '@/lib/sshTerminalSessions.svelte'
+  import { terminalSettings } from '@/lib/terminalSettings.svelte'
   import { emptyConnectProgress, SSHTerminalStatus } from '@/types/ssh'
 
   interface Props {
@@ -72,7 +75,10 @@
     }
 </script>
 
-<div class="flex h-full min-h-0 w-full flex-col bg-surface-canvas">
+<div
+  class="flex h-full min-h-0 w-full flex-col"
+  style:background-color={terminalSettings.theme.background}
+>
   <div class="relative min-h-0 flex-1 overflow-clip p-2">
     <div
       {@attach mountTerminal(mountedPaneId, mountedConnectionId)}
@@ -88,3 +94,9 @@
     />
   </div>
 </div>
+
+<PasteConfirmDialog
+  text={view?.pendingPaste ?? ''}
+  onConfirm={() => resolvePendingPaste(paneId, true)}
+  onClose={() => resolvePendingPaste(paneId, false)}
+/>

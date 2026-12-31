@@ -3,7 +3,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
-import { Events } from '@wailsio/runtime'
+import { Clipboard, Events } from '@wailsio/runtime'
 import { Terminal as GoTerminal } from '@bindings/sshconn'
 import { SshTerminalData, SshTerminalExit } from '@events'
 import { describeError } from '@/lib/errors'
@@ -16,7 +16,12 @@ import {
   type LayoutNode,
   editor,
 } from '@/lib/editorLayout.svelte'
+import { BUNDLED_MONO_FONT, MONO_FONT_WEIGHTS } from '@/lib/fonts'
 import { logger } from '@/lib/logger'
+import {
+  terminalOptions,
+  terminalSettings,
+} from '@/lib/terminalSettings.svelte'
 import {
   emptyConnectProgress,
   SSHConnectPhase,
@@ -42,6 +47,7 @@ export interface TerminalView {
   status: SSHTerminalStatus
   error: string
   progress: SSHConnectProgress
+  pendingPaste: string
 }
 
 const orphansClosed: Promise<void> = GoTerminal.CloseAll().catch((error) =>
@@ -62,54 +68,6 @@ const setStatus = (entry: TerminalEntry, status: SSHTerminalStatus) => {
   terminals.statuses = { ...terminals.statuses, [entry.paneId]: status }
 }
 
-const themeColor = (name: string, fallback: string): string => {
-  const value = getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim()
-  return value || fallback
-}
-
-const rgbTuple = (name: string, fallback: string): string => {
-  return themeColor(name, fallback).trim().split(/\s+/).join(', ')
-}
-
-const buildTerminalTheme = () => ({
-  background: themeColor('--color-surface-canvas', '#07070b'),
-  foreground: themeColor('--color-foreground', '#fafafa'),
-  cursor: themeColor('--color-primary', '#12ce90'),
-  cursorAccent: themeColor('--color-surface-canvas', '#07070b'),
-  selectionBackground: `rgba(${rgbTuple('--color-primary-rgb', '18 206 144')}, 0.28)`,
-  black: themeColor('--color-surface-base', '#0a0a0f'),
-  red: '#ff6b6b',
-  green: themeColor('--color-primary', '#12ce90'),
-  yellow: themeColor('--color-warning', '#f4c23a'),
-  blue: '#3b82f6',
-  magenta: '#a566ff',
-  cyan: '#22d3ee',
-  white: '#d4d4d8',
-  brightBlack: '#52525b',
-  brightRed: '#ff8787',
-  brightGreen: '#3ee6ab',
-  brightYellow: '#ffd454',
-  brightBlue: '#60a5fa',
-  brightMagenta: '#c4a0ff',
-  brightCyan: '#67e8f9',
-  brightWhite: themeColor('--color-foreground', '#fafafa'),
-  overviewRulerBorder: 'rgba(0, 0, 0, 0)',
-  scrollbarSliderBackground: themeColor(
-    '--color-scrollbar',
-    'rgba(255, 255, 255, 0.22)',
-  ),
-  scrollbarSliderHoverBackground: themeColor(
-    '--color-scrollbar-hover',
-    'rgba(255, 255, 255, 0.38)',
-  ),
-  scrollbarSliderActiveBackground: themeColor(
-    '--color-scrollbar-hover',
-    'rgba(255, 255, 255, 0.38)',
-  ),
-})
-
 // native decoder where the webview has it; older WebKit falls back to atob
 const fromBase64 = (
   Uint8Array as unknown as { fromBase64?: (value: string) => Uint8Array }
@@ -123,25 +81,71 @@ const decode = (b64: string): Uint8Array => {
   return bytes
 }
 
-// TODO: do this replaceable in settings (font, size, letter spacing)
-const TERMINAL_FONT = 'JetBrains Mono'
-const TERMINAL_FONT_SIZE = 13
-const TERMINAL_LETTER_SPACING = 1
-const TERMINAL_LINE_HEIGHT = 1.2
+const needsPasteConfirm = (term: Terminal, text: string): boolean =>
+  terminalSettings.value.confirmMultiPaste &&
+  // a shell with bracketed paste waits for enter on its own
+  !term.modes.bracketedPasteMode &&
+  /[\r\n]/.test(text)
+
+const pasteText = (entry: TerminalEntry, text: string): void => {
+  if (!text) return
+  if (needsPasteConfirm(entry.term, text)) entry.view.pendingPaste = text
+  else entry.term.paste(text)
+}
+
+export const resolvePendingPaste = (
+  paneId: string,
+  confirmed: boolean,
+): void => {
+  const entry = registry.get(paneId)
+  if (!entry) return
+  const text = entry.view.pendingPaste
+  entry.view.pendingPaste = ''
+  if (confirmed) entry.term.paste(text)
+  entry.term.focus()
+}
+
+const attachClipboard = (entry: TerminalEntry): void => {
+  const { host, term } = entry
+
+  // capture runs before xterm handles the paste itself
+  host.addEventListener(
+    'paste',
+    (event) => {
+      const text = event.clipboardData?.getData('text/plain') ?? ''
+      if (!needsPasteConfirm(term, text)) return
+      event.preventDefault()
+      event.stopPropagation()
+      entry.view.pendingPaste = text
+    },
+    { capture: true },
+  )
+
+  host.addEventListener('contextmenu', (event) => {
+    if (!terminalSettings.value.rightClickPaste) return
+    event.preventDefault()
+    Clipboard.Text()
+      .then((text) => pasteText(entry, text))
+      .catch((error) => logger.error('Failed to read the clipboard', error))
+  })
+
+  term.onSelectionChange(() => {
+    const text = term.getSelection()
+    if (!text || !terminalSettings.value.copyOnSelect) return
+    Clipboard.SetText(text).catch((error) =>
+      logger.error('Failed to copy the selection', error),
+    )
+  })
+}
 
 const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
   const host = document.createElement('div')
   host.className = 'h-full w-full'
 
   const term = new Terminal({
-    fontFamily: `"${TERMINAL_FONT}", ui-monospace, SFMono-Regular, Menlo, monospace`,
-    fontSize: TERMINAL_FONT_SIZE,
-    letterSpacing: TERMINAL_LETTER_SPACING,
-    lineHeight: TERMINAL_LINE_HEIGHT,
-    cursorBlink: true,
+    ...terminalOptions(terminalSettings.value),
     allowProposedApi: true,
     overviewRuler: { width: 6 },
-    theme: buildTerminalTheme(),
   })
 
   const fitAddon = new FitAddon()
@@ -152,6 +156,7 @@ const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
     status: SSHTerminalStatus.Connecting,
     error: '',
     progress: emptyConnectProgress(),
+    pendingPaste: '',
   })
 
   const entry: TerminalEntry = {
@@ -168,6 +173,7 @@ const createEntry = (paneId: string, connectionId: string): TerminalEntry => {
     unlistenExit: null,
   }
   setStatus(entry, SSHTerminalStatus.Connecting)
+  attachClipboard(entry)
 
   term.onData((data) => {
     if (entry.sessionId && entry.view.status === SSHTerminalStatus.Open) {
@@ -189,9 +195,11 @@ let webglUnsupported = false
 
 // loaded at startup; xterm measures the font once and WebGL caches its glyphs,
 // so neither picks up a late font; the sample covers latin and latin-ext
-const terminalFontLoad: Promise<unknown> = document.fonts
-  .load(`${TERMINAL_FONT_SIZE}px "${TERMINAL_FONT}"`, 'aě')
-  .catch((error) => logger.warn('Failed to load the terminal font', error))
+const terminalFontLoad: Promise<unknown> = Promise.all(
+  MONO_FONT_WEIGHTS.map((weight) =>
+    document.fonts.load(`${weight} 13px "${BUNDLED_MONO_FONT}"`, 'aě'),
+  ),
+).catch((error) => logger.warn('Failed to load the terminal font', error))
 
 // disposing the addon puts the terminal back on the DOM renderer
 const releaseWebgl = (entry: TerminalEntry): void => {
@@ -426,6 +434,16 @@ const collectTerminalPaneIds = (node: LayoutNode, into: Set<string>): void => {
 }
 
 $effect.root(() => {
+  $effect(() => {
+    const options = terminalOptions(terminalSettings.value)
+    untrack(() => {
+      for (const entry of registry.values()) {
+        Object.assign(entry.term.options, options)
+        fitTerminal(entry)
+      }
+    })
+  })
+
   $effect(() => {
     const live = new Set<string>()
     collectTerminalPaneIds(editor.layout.root, live)

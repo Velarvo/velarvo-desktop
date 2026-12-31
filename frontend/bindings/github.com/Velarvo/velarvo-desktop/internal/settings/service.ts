@@ -9,10 +9,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function FindTerminalConfigs(): $CancellablePromise<$models.TerminalConfigFile[] | null> {
+    return $Call.ByID(3198591857);
+}
+
 export function Get(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(2104044467);
 }
 
+export function ReadTerminalConfig(path: string): $CancellablePromise<$models.TerminalImport> {
+    return $Call.ByID(2986240311, path);
+}
+
 export function SetLanguage(language: $models.Language): $CancellablePromise<$models.Settings> {
     return $Call.ByID(1323468905, language);
+}
+
+export function SetTerminal(terminal: $models.Terminal): $CancellablePromise<$models.Settings> {
+    return $Call.ByID(546596411, terminal);
 }

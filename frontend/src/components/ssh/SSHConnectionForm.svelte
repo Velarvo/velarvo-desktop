@@ -565,6 +565,7 @@
                   <Field label={t('ssh.keyType', 'Type')}>
                     <div class="max-w-44">
                       <Select
+                        label={t('ssh.keyType', 'Type')}
                         bind:value={keyType}
                         options={SSH_KEY_TYPE_OPTIONS}
                       />

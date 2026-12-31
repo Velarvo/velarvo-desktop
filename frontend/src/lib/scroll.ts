@@ -5,6 +5,8 @@ export interface RevealOptions {
   container?: HTMLElement | null
   /** space at the start covered by something sticky, such as a table header */
   startInset?: number
+  /** centers an element that is out of view instead of moving it to the edge */
+  center?: boolean
 }
 
 const scrollsOn = (el: HTMLElement, axis: ScrollAxis) => {
@@ -27,7 +29,7 @@ const findScroller = (el: HTMLElement, axis: ScrollAxis) => {
 export const revealInScroller = (
   el: Element | null | undefined,
   axis: ScrollAxis = 'y',
-  { container, startInset = 0 }: RevealOptions = {},
+  { container, startInset = 0, center = false }: RevealOptions = {},
 ) => {
   if (!(el instanceof HTMLElement)) return
   const scroller = container ?? findScroller(el, axis)
@@ -48,6 +50,7 @@ export const revealInScroller = (
     delta = Math.min(itemEnd - viewEnd, itemStart - viewStart)
   }
   if (delta === 0) return
+  if (center) delta = (itemStart + itemEnd - viewStart - viewEnd) / 2
 
   if (vertical) scroller.scrollTop += delta
   else scroller.scrollLeft += delta

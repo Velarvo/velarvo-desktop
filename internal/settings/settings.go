@@ -22,6 +22,7 @@ const keyLanguage = "ui.language"
 
 type Settings struct {
 	Language Language `json:"language"`
+	Terminal Terminal `json:"terminal"`
 }
 
 type Service struct {
@@ -33,8 +34,7 @@ func NewService(db *sql.DB) *Service {
 }
 
 func (s *Service) Get(ctx context.Context) (Settings, error) {
-	var value string
-	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, keyLanguage).Scan(&value)
+	value, err := s.read(ctx, keyLanguage)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, fmt.Errorf("read language: %w", err)
 	}
@@ -43,17 +43,33 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 	if language != Czech {
 		language = English
 	}
-	return Settings{Language: language}, nil
+
+	terminal, err := s.terminal(ctx)
+	if err != nil {
+		return Settings{}, err
+	}
+	return Settings{Language: language, Terminal: terminal}, nil
 }
 
 func (s *Service) SetLanguage(ctx context.Context, language Language) (Settings, error) {
 	if language != English && language != Czech {
 		return Settings{}, ErrUnsupportedLanguage
 	}
-	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO settings (key, value) VALUES (?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, keyLanguage, string(language)); err != nil {
+	if err := s.write(ctx, keyLanguage, string(language)); err != nil {
 		return Settings{}, fmt.Errorf("save language: %w", err)
 	}
-	return Settings{Language: language}, nil
+	return s.Get(ctx)
+}
+
+func (s *Service) read(ctx context.Context, key string) (string, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	return value, err
+}
+
+func (s *Service) write(ctx context.Context, key, value string) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
 }
